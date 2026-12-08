@@ -157,7 +157,7 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
      TO lexwatch_agent_runtime;
    ```
 
-3. 서비스 역할의 DSN으로 연결해 시작 옵션 `search_path=agent_runtime`이 적용되는지 확인한다. `agent_runtime.analyses`와 체크포인터 테이블의 읽기·쓰기 권한, 별도 세션을 통한 잠금 획득과 해제도 검사한다. Render의 `lexwatch-ai`에는 서비스 역할의 `AGENT_CHECKPOINT_DSN`을 선택 비밀로 직접 추가한다. 빈 `sync: false` 항목을 블루프린트에 추가하면 승인할 수 없다.
+3. 서비스 역할의 DSN으로 연결해 `SET search_path TO agent_runtime` 후 `current_schema()`가 `agent_runtime`인지 확인한다. Supabase 세션 풀러는 libpq 시작 옵션을 무시할 수 있으므로 시작 옵션만으로 스키마를 선택하지 않는다. 관리 초기화와 정리, 잠금 연결과 풀의 각 물리 연결은 SQL로 경로를 설정한다. `agent_runtime.analyses`와 체크포인터 테이블의 읽기·쓰기 권한, 별도 세션을 통한 잠금 획득과 해제도 검사한다. Render의 `lexwatch-ai`에는 서비스 역할의 `AGENT_CHECKPOINT_DSN`을 선택 비밀로 직접 추가한다. 빈 `sync: false` 항목을 블루프린트에 추가하면 승인할 수 없다.
 
 시작 시점과 `/health`에서는 테이블을 만들지 않는다. 그래프 요청이 저장소에 연결할 수 없으면 503 `ANALYSIS_STORAGE`가 반환된다. 동일 분석 ID의 잠금이 사용 중이면 503 `ANALYSIS_BUSY`가 반환된다. `/health`의 200과 별도로 실제 그래프 분석 경로를 확인한다.
 

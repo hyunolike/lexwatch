@@ -8,12 +8,13 @@ import psycopg
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg import sql
 
-from app.agent.checkpoints import OPTIONS
+from app.agent.checkpoints import OPTIONS, configure_session
 
 
 async def initialize(dsn):
     async with await psycopg.AsyncConnection.connect(dsn, **OPTIONS) as conn:
         await conn.execute("CREATE SCHEMA IF NOT EXISTS agent_runtime")
+        await configure_session(conn)
         await conn.execute("""CREATE TABLE IF NOT EXISTS analyses (
             analysis_id text PRIMARY KEY, input_hash text NOT NULL, graph_version text NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now(), generation bigint NOT NULL DEFAULT 0,
@@ -29,6 +30,7 @@ async def initialize(dsn):
 
 async def prune(dsn):
     async with await psycopg.AsyncConnection.connect(dsn, **OPTIONS) as conn, conn.transaction():
+        await configure_session(conn)
         cur = await conn.execute("SELECT analysis_id FROM analyses WHERE created_at < now()-interval '7 days'")
         for row in await cur.fetchall():
             aid = row["analysis_id"]
