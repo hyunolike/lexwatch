@@ -94,7 +94,11 @@ LexWatch는 공포된 법령 개정을 수집하고 노동, 개인정보, 금융
 
 ### LangGraph 도입 전후
 
+![안경 쓴 부엉이와 Python, LangGraph, PostgreSQL, .NET 로고로 비교한 도입 전후. 이전에는 검증 중 중단되면 분석을 처음부터 다시 시작하고, 도입 후에는 PostgreSQL에 저장한 완료 지점에서 검증을 재개한다. 두 방식 모두 .NET이 업무 재시도와 초안 저장, 사람 승인을 담당한다.](docs/images/langgraph-before-after-3d.png)
+
 **가장 큰 변화는 Python 분석이 중단돼도 저장된 완료 지점부터 이어갈 수 있다는 점입니다.** 기존 .NET 워크플로는 분석 단계 전체의 재시도를 담당했고, Python 내부의 원문 조회와 모델 응답은 요청 메모리에 있었습니다. LangGraph를 도입한 뒤에는 분석 내부 상태도 PostgreSQL에 남깁니다.
+
+그림은 원문 조회와 초안 작성이 끝난 뒤 검증 중 프로세스가 종료된 상황을 단순화했습니다. 같은 분석 ID와 고정 입력으로 완료 노드를 재사용하며, 체크포인트 저장 전에 종료된 외부 호출은 반복될 수 있습니다. [이미지 제작 프롬프트와 로고 출처](docs/diagrams/langgraph-before-after-3d-prompt.md)
 
 | 비교 항목 | 기존 Python 루프 | LangGraph 도입 후 |
 |---|---|---|
@@ -105,11 +109,16 @@ LexWatch는 공포된 법령 개정을 수집하고 노동, 개인정보, 금융
 | 재시도 예산 | Python 요청마다 횟수와 시간 제한을 적용 | 별도로 구현한 영속 장부로 같은 분석의 누적 호출 수와 실행 예산을 유지 |
 | 운영 구성 | Python 분석 내부의 체크포인트 저장소가 없음 | 전용 스키마와 서비스 역할, 세션 잠금, 그래프 버전과 7일 보존 정리 관리 |
 
+<details>
+<summary>실무진을 위한 상세 복구 흐름도</summary>
+
 ![기존 방식은 분석을 다시 시작하고 LangGraph는 저장된 원문과 초안에서 검증을 재개하는 비교](docs/diagrams/langgraph-before-after.svg)
 
 [비교 흐름도 Mermaid 원본](docs/diagrams/langgraph-before-after.mmd)
 
-그림은 **원문 조회와 초안 작성이 끝난 뒤 검증 도중 프로세스가 종료된 경우**입니다. 두 경로 모두 상위 .NET 워크플로가 업무 단계 재시도, 초안 저장과 사람 승인을 담당합니다. LangGraph는 그 안의 Python 분석을 더 작은 단위로 복구합니다. 외부 호출이 끝나도 체크포인트 저장 전에 종료되면 해당 호출은 반복될 수 있습니다.
+두 경로 모두 상위 .NET 워크플로가 업무 단계 재시도, 초안 저장과 사람 승인을 담당합니다. LangGraph는 그 안의 Python 분석을 더 작은 단위로 복구합니다.
+
+</details>
 
 운영에서는 실제 Cloudflare 분석의 도구 조회 1건이 저장된 뒤 Render AI를 재시작했습니다. 새 인스턴스가 `resumed=true`로 초안을 완료했고, 도구 기록은 1건으로 유지됐습니다. .NET 자동 재시도도 같은 StepRun과 입력으로 두 번째 시도에 초안 한 버전을 저장했습니다. 실제 `legacy` 복귀와 LangGraph 재활성화 후에도 체크포인트와 호출 수가 유지됐습니다. [운영 검증 근거와 한계](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md)
 
@@ -216,6 +225,6 @@ lexwatch/
 
 현재 범위에 SSO, 실제 의뢰인 문서, 외부 발송, 범용 법률 상담은 포함하지 않습니다. 국내외 참고 자료는 [에이전트 조사](docs/features/agent-reliability/research.md), [디자인 조사](docs/features/design-system-v2/research.md)와 [이전 출처 기록](docs/history/README-before-refresh-2026-12-08.md#-출처)에 있습니다.
 
-배너와 기존 스크린샷은 이전 자산을 유지했습니다. 이 README의 시스템 구조도와 흐름도 네 개는 코드의 역할과 분기를 바탕으로 Mermaid를 직접 작성하고 SVG로 렌더링했습니다.
+배너와 기존 스크린샷은 이전 자산을 유지했습니다. LangGraph 도입 전후의 3D 개요 그림은 기존 부엉이 캐릭터와 공식 LangGraph 로고를 참고해 내장 이미지 생성 도구로 제작했습니다. [생성 프롬프트와 출처](docs/diagrams/langgraph-before-after-3d-prompt.md)를 함께 보관합니다. 시스템 구조도와 상세 흐름도 네 개는 코드의 역할과 분기를 바탕으로 Mermaid를 직접 작성하고 SVG로 렌더링했습니다.
 
 만든 사람: [hyunolike](https://github.com/hyunolike)

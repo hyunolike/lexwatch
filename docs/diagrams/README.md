@@ -2,6 +2,8 @@
 
 [최신 README](../../README.md)에 쓰는 그림의 편집 원본이다. 제품 코드와 배포 설정을 읽고 Mermaid로 직접 작성했다. 이미지 생성 모델로 그린 기존 `docs/images/*.webp` 구조도는 보관 README에서만 사용한다.
 
+채용담당자와 실무진이 복구 방식의 차이를 먼저 파악할 수 있도록 [3D 개요 그림](../images/langgraph-before-after-3d.png)을 함께 제공한다. 내장 `image_gen` 도구로 제작했으며, [생성 프롬프트와 로고 출처](langgraph-before-after-3d-prompt.md)를 보관한다. 아래 Mermaid 흐름도에서 구현의 분기와 책임을 자세히 확인할 수 있다.
+
 | 원본 | README에 표시하는 그림 | 확인할 코드 |
 |---|---|---|
 | [system-architecture.mmd](system-architecture.mmd) | [SVG](system-architecture.svg) | [Compose](../../docker-compose.yml), [배포 설정](../../render.yaml), [워크플로](../../.github/workflows/ci.yml) |
