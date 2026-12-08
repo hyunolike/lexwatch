@@ -57,6 +57,7 @@ export interface EvidenceItem {
   sourceUrl: string | null;
   /** 근거 본문 앞부분(최대 240자) */
   excerpt?: string;
+  passages?: { text: string; body_sha256: string; source_sha256: string }[];
 }
 
 /** 파트너 최종 승인을 기다릴 때 변호사의 승인과 그때 확인한 적발(ai-governance GV-08). */

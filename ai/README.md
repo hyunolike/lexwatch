@@ -1,22 +1,29 @@
 # LexWatch AI service
 
-FastAPI, stateless. Endpoints: `/embed /classify /analyze /critique /review-chat`.
+FastAPI runs in a Docker service on Render. The endpoints are `/embed`, `/classify`, `/analyze`, `/critique`, and `/review-chat`.
+
+## Analysis runtime
+
+`AGENT_RUNTIME=legacy` is the default. With `AGENT_RUNTIME=langgraph`, Python `/analyze` checkpoints completed model, tool, and validation nodes in PostgreSQL. The .NET workflow still owns business state, step retries, draft persistence, and human approvals. Review chat handles each request independently and stores no conversation checkpoints. The keyless analysis path returns source excerpts and works without a checkpoint database.
+
+The graph uses `AGENT_CHECKPOINT_DSN` with a direct or session-pooler connection. Initialize the `agent_runtime` schema explicitly with `python -m app.agent.admin init` and schedule `python -m app.agent.admin prune` for rows older than seven days. Both commands read the DSN from the environment. The runtime role needs data access to that schema, and a separate owner runs schema initialization. Process startup and `/health` do not initialize the database. A graph request that cannot access its configured store returns an analysis storage error. [Activation, grants, and rollback](../docs/deploy.md#영향-분석-체크포인트-운영)
+
+The 40-case scripted run uses developer-authored candidate responses and the production legacy analysis path. Live-model legal accuracy and latency remain unmeasured. [Evaluation results](../eval/results/agent_contract_2026-12-08.json)
 
 ## Review chat guardrails (`/review-chat`)
 
 | | Active engine |
 |---|---|
-| Deployed bundle (Vercel Python) and tests | **Deterministic input rails** in `app/guardrails/__init__.py` (`ENGINE = "deterministic-input-rails"`): prompt-injection, legal-advice requests, out-of-scope (no legal keyword and no overlap with the draft's evidence). No network, no keys. |
+| Render container and tests | **Deterministic input rails** in `app/guardrails/__init__.py` (`ENGINE = "deterministic-input-rails"`) check prompt injection, legal-advice requests, and scope (no legal keyword or overlap with the draft's evidence). The input rails require no network or keys. |
 | NVIDIA NeMo Guardrails | **Not active anywhere.** `app/guardrails/config.yml` + `rails.co` are its declarative twin; `nemoguardrails` sits in the optional `guardrails` dependency group only (`uv sync --group guardrails`) and no service code imports it. |
 
 Why not NeMo in the bundle: `nemoguardrails` pulls `fastembed`/`onnxruntime`/`numpy`/`pillow`/`tokenizers`
 (measured on macOS arm64: site-packages 27 MB -> 179 MB, +152 MB; onnxruntime alone 80 MB; Linux wheels are larger),
 and its intent matching needs an embedding model download or an LLM call at runtime, which the keyless
-and offline-test requirements rule out. Keyless: with no `NVIDIA_API_KEY` the endpoint returns `refused=true`
-with provider `fallback` and a message saying the assistant needs the NVIDIA key. Refusals log the rail name only,
-never the question.
+and offline-test requirements rule out. When provider selection falls back to the keyless mock, the endpoint returns
+`refused=true` with provider `fallback`. Input-rail refusals log only the rail and engine names.
 
-Answers may cite only evidence IDs sent in the request; others are stripped, and an answer left with no valid citation is refused.
+Answers can cite eligible source text from the request or from a tool result within the request's law scope. An invalid citation triggers one whole-answer rewrite if the correction attempt is still available. If the revised answer fails validation or the answer has no citations, the endpoint refuses it.
 
 ## Chat quota and client IP (backend `POST /api/reviews/{id}/chat`)
 
