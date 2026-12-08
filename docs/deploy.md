@@ -137,6 +137,8 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 
 기본값은 `AGENT_RUNTIME=legacy`다. `langgraph`는 키를 사용하는 Python `/analyze`의 노드 재개를 담당한다. .NET Workflow는 업무 단계, 재시도, 초안 저장과 승인 상태를 계속 관리한다. 키 없는 분석과 검토 채팅은 체크포인트 저장소를 사용하지 않는다.
 
+2026-12-08 운영 Render AI는 `langgraph`로 전환했다. 아래 기본값과 절차는 새 환경 구성 및 롤백에도 사용한다. 전용 스키마와 제한된 역할, 실제 공급자 재시작 복구, .NET 자동 재시도 및 legacy 복귀를 확인한 [운영 전환 기록](features/agent-reliability/reviews/2026-12-08-production-activation.md)을 함께 본다.
+
 ### 초기화와 권한
 
 `AGENT_CHECKPOINT_DSN`은 PostgreSQL 직접 연결 또는 같은 PostgreSQL 세션을 유지하는 세션 풀러를 가리켜야 한다. transaction pooler는 세션 advisory lock과 호환되지 않는다. Python 인스턴스마다 풀 상한은 2개이고, 진행 중인 분석마다 잠금 전용 연결 1개가 추가로 열린다. 인스턴스 수와 동시 분석 수를 합산해 운영 DB의 연결 한도를 확인한다.
@@ -182,15 +184,17 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 
 재개 기한은 최초 시작 후 24시간이다. 체크포인트와 사용량 장부는 7일 보존한다. 관리 역할 DSN을 주입한 별도 정리 작업에서 다음 명령을 실행한다. 정리는 7일이 지난 분석을 지우며 잠긴 분석은 다음 실행까지 남겨 둔다. 업무 DB에 저장한 원문과 승인 기록은 이 정리 대상에서 제외된다.
 
+현재 운영 정리는 Supabase `pg_cron`의 `lexwatch-agent-prune`가 매일 04:35 KST에 관리 역할로 수행한다. 전용 정리 함수는 각 분석의 잠금 획득 후 보존 기한을 다시 확인하며, 서비스 역할에는 함수 실행 권한을 주지 않았다. 아래 Python 명령은 관리자가 별도로 실행할 수 있는 경로다.
+
 ```bash
 .venv/bin/python -m app.agent.admin prune
 ```
 
 ### 검증 범위
 
-격리된 PostgreSQL에서 실제 프로세스 종료 후 재개, 세션 잠금, 동시 처리, 저장소 장애와 그래프 버전 전환을 검증했다. Python 230개, .NET 367개, 웹 Vitest 367개와 CSS 검사 13개가 통과했고 Docker 이미지 세 종을 빌드했다. AI 이미지에서 네트워크 없이 `/health`와 키 없는 분석을 확인했다. [검증 명령과 결과](features/agent-reliability/tasks.md#검증-기록)
+격리된 PostgreSQL에서 실제 프로세스 종료 후 재개, 세션 잠금, 동시 처리, 저장소 장애와 그래프 버전 전환을 검증했다. 초기 구현 검증에서는 Python 230개, .NET 367개, 웹 Vitest 367개와 CSS 검사 13개가 통과했고 Docker 이미지 세 종을 빌드했다. AI 이미지에서 네트워크 없이 `/health`와 키 없는 분석을 확인했다. [최종 검증 명령과 결과](features/agent-reliability/tasks.md#최종-리뷰-수정-후-검증)
 
-운영 Supabase의 연결·권한, Render AI의 메모리·최초 응답 시간, 실제 OC의 판례·행정규칙 상세 조회 권한, 실제 모델의 법률 정확도와 지연은 미측정이다. 다음 단계는 격리 환경에 배포할 계정과 설정으로 활성화 및 롤백 절차를 검증하는 것이다.
+이후 최종 Python 검사는 세션 풀러 회귀 사례를 포함해 271개가 통과했다. 운영 Supabase의 연결과 역할 권한, Render 실제 재시작 복구, 원문 상세 각 1건과 legacy 복귀를 확인했다. 메모리는 검증 구간의 1분 표본을 기록했다. 실제 모델의 법률 정확도, 다중 인스턴스 부하와 장시간 유휴 후 전체 기동 시간은 미측정이다. [운영 검증 범위와 한계](features/agent-reliability/reviews/2026-12-08-production-activation.md)
 
 ## 1. Supabase `[미검증]`
 

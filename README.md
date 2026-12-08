@@ -20,16 +20,16 @@ LexWatch는 공포된 법령 개정을 수집하고 노동, 개인정보, 금융
 
 ## 현재 상태
 
-2026-12-08 [PR #46](https://github.com/hyunolike/lexwatch/pull/46)을 `main`에 병합하고 Render AI/API와 Netlify 웹에 배포했습니다. 배포 기준 커밋은 [`43d344f`](https://github.com/hyunolike/lexwatch/commit/43d344fe3cd03e3be90b9103a9121ab92c4a1ff6)입니다.
+2026-12-08 [PR #46](https://github.com/hyunolike/lexwatch/pull/46)의 고도화 코드를 배포한 뒤, [PR #48](https://github.com/hyunolike/lexwatch/pull/48)에서 운영 세션 풀러 호환성을 보완했습니다. **현재 운영 AI는 LangGraph 모드로 분석합니다.** 실제 재시작 복구, .NET 자동 재시도, legacy 복귀와 재활성화를 확인했습니다. [운영 전환 기록](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md)
 
 | 항목 | 확인한 상태 |
 |---|---|
-| 운영 분석 모드 | `legacy`. LangGraph 코드는 포함되지만 운영 체크포인트 저장소는 미설정 |
+| 운영 분석 모드 | `langgraph`. 전용 스키마와 제한된 서비스 역할로 PostgreSQL 체크포인트 사용. `legacy`로 복귀 가능 |
 | 원문과 인용 | 판례와 행정규칙의 목록을 본문과 구분하고, 확보한 원문 구절과 출처 정보를 보존 |
 | 단계 재시도 | .NET이 `StepRun.Id`, 입력과 지문을 고정. 결과를 저장하기 전에 시도 소유권과 기존 근거를 재확인 |
 | DB 변경 | nullable JSONB `Evidence.ProvenanceJson` 마이그레이션 적용 확인 |
 | 배포 확인 | AI/API health와 웹 응답 정상. 검토 상세와 근거 팝업의 실제 데이터 로딩 확인 |
-| 검증의 경계 | 운영 LangGraph 활성화, 실제 모델의 법률 정확도와 신규 운영 분석의 재시도 검증은 별도 |
+| 검증의 경계 | 실제 공급자를 사용한 복구와 자동 재시도는 확인. 법률 정확도 벤치마크, 다중 인스턴스 부하와 장시간 유휴 후 첫 응답은 별도 |
 
 이번 변경 전의 긴 설명과 예전 측정치는 [이전 README 보관본](docs/history/README-before-refresh-2026-12-08.md)에 남겼습니다. 변경 순서와 배포 증거는 [개발 및 배포 이력](docs/history/README.md)에 모았습니다.
 
@@ -59,7 +59,7 @@ LexWatch는 공포된 법령 개정을 수집하고 노동, 개인정보, 금융
 
 - **.NET Workflow가 업무 상태의 정본입니다.** 단계 재시도, 초안 저장, 승인과 알림을 맡습니다. 워커는 `FOR UPDATE SKIP LOCKED`로 대기 단계를 가져오며, 오래된 시도의 응답은 저장하지 않습니다.
 - **Python은 모델 판단과 읽기 전용 도구를 실행합니다.** 분류, 영향 분석, 크리틱 3단과 검토 보조를 처리합니다. 모델 공급자는 설정된 키에 따라 NVIDIA → Cloudflare → Groq 순서로 구성하고, 키가 없으면 별도 표시된 대체 구현을 사용합니다.
-- **업무 DB와 체크포인트의 책임을 나눕니다.** Supabase에는 법령, 근거, 초안과 승인 기록을 저장합니다. LangGraph를 켰을 때만 PostgreSQL의 `agent_runtime`에 분석 중간 상태와 누적 예산을 저장합니다. 같은 서버를 쓰더라도 스키마와 역할 권한을 분리합니다.
+- **업무 DB와 체크포인트의 책임을 나눕니다.** Supabase에는 법령, 근거, 초안과 승인 기록을 저장합니다. 운영 LangGraph는 별도 `agent_runtime` 스키마에 분석 중간 상태와 누적 예산을 저장합니다. 같은 DB 서버를 사용하며 스키마와 역할 권한을 분리했습니다.
 - **브라우저가 API를 직접 호출합니다.** Netlify는 Next.js 웹을 제공하고 API와 AI는 Render의 별도 서비스입니다. 잠든 AI는 브라우저가 공개 health 주소로 직접 깨웁니다.
 
 | 구성 | 기술 | 운영 위치 |
@@ -104,24 +104,25 @@ LexWatch는 공포된 법령 개정을 수집하고 노동, 개인정보, 금융
 
 LangGraph는 `decide → tool → decide`로 근거를 확보하고 `verify`와 제한된 `repair`를 거칩니다. 같은 StepRun의 자동 재시도는 고정 입력과 같은 분석 ID를 사용합니다. 완료 상태가 저장된 노드부터 재개하지만, 외부 호출 직후 저장 전에 죽으면 그 호출은 반복될 수 있습니다. 외부 호출의 정확히 한 번 실행을 보장하지 않습니다.
 
-운영 기본값은 `AGENT_RUNTIME=legacy`입니다. LangGraph 활성화에는 별도의 `AGENT_CHECKPOINT_DSN`, 명시적 스키마 초기화, 서비스 역할 권한, 세션 잠금과 복구 검증이 필요합니다. 시작과 health 검사에서는 테이블을 만들지 않습니다. [활성화와 롤백 런북](docs/deploy.md#영향-분석-체크포인트-운영)
+코드와 로컬 설정의 기본값은 `AGENT_RUNTIME=legacy`이며, **운영 Render AI는 `langgraph`로 설정했습니다.** 전용 `AGENT_CHECKPOINT_DSN`과 역할 권한을 준비하고 세션 잠금, 실제 재시작 복구와 legacy 롤백을 검증했습니다. 시작과 health 검사에서는 테이블을 만들지 않습니다. [활성화와 롤백 런북](docs/deploy.md#영향-분석-체크포인트-운영)
 
 국내 슈퍼로이어와 한국 법률 벤치마크 KBL, 해외 Harvey와 Anthropic, LangGraph 공식 자료를 비교한 [조사 기록](docs/features/agent-reliability/research.md)과 [요구사항 및 수용 기준](docs/features/agent-reliability/spec.md)에 선택 근거를 남겼습니다.
 
 ## 검증 결과와 한계
 
-2026-12-08 최종 구현의 로컬 검증 결과입니다. 이후 병합 커밋의 [CI 검사와 배포](https://github.com/hyunolike/lexwatch/actions/runs/47995017533)도 통과했습니다.
+2026-12-08 최종 구현과 세션 풀러 보완 후 검증 결과입니다. [병합 커밋 CI와 배포](https://github.com/hyunolike/lexwatch/actions/runs/48006168064)도 통과했습니다.
 
 | 범위 | 결과 |
 |---|---|
-| Python | 270개 통과. 실제 PostgreSQL 통합 테스트 28개 포함 |
+| Python | 271개 통과. 실제 PostgreSQL 복구 및 세션 풀러 호환성 검사 포함 |
 | .NET | 371개 통과, 생략 0개 |
 | 웹 | Vitest 368개와 CSS 검사 13개 통과 |
 | 계약과 빌드 | OpenAPI/C# 클라이언트 생성 차이 없음. 타입 검사, 린트, 웹 빌드와 Docker 이미지 3종 빌드 통과 |
 | 복구와 중복 제어 | 격리 환경에서 실제 프로세스 종료 후 새 프로세스 재개, 세션 상실, 동시 호출, 저장소 장애와 그래프 버전 전환 검증 |
+| 운영 전환 | 실제 Cloudflare 분석의 체크포인트를 남긴 뒤 Render AI 재시작 및 재개. .NET 자동 재시도의 고정 입력과 초안 1개 저장 확인. 실제 legacy 복귀 후 재활성화 검증 |
 | 오프라인 계약 평가 v2 | 같은 개발자 작성 40개 사례에서 변경 전 20/40, 변경 후 40/40. 스크립트 공급자 호출은 48회 → 60회 |
 
-40/40은 고정 응답 공급자를 사용한 계약 검사 결과입니다. 실제 모델의 법률 정확도나 운영 지연을 뜻하지 않습니다. 실제 OC 계정의 판례 및 행정규칙 상세 조회 권한, 운영 LangGraph의 메모리와 최초 응답 시간도 별도로 확인해야 합니다.
+40/40은 고정 응답 공급자를 사용한 계약 검사 결과이며 실제 모델의 법률 정확도를 뜻하지 않습니다. 운영 전환에서는 실제 OC로 판례와 행정규칙 상세를 각 1건 조회했고, 재시작 검증 인스턴스의 메모리는 1분 간격 표본에서 약 93~99MiB였습니다(한도 512MiB). 대규모 입력과 다중 인스턴스 부하, 무료 서비스의 장시간 유휴 후 전체 기동 시간은 별도로 측정해야 합니다.
 
 공식 웹 주소의 첫 로딩에서 React #418 hydration 오류를 관찰했습니다. 화면이 복구된 뒤 API 조회와 근거 팝업은 동작했습니다. 개별 배포 주소에서는 같은 오류가 재현되지 않았고 공식 주소 응답에는 Netlify HUD 스크립트가 추가됩니다. 관련 가능성은 있으나 원인은 확정하지 않았습니다.
 
@@ -166,6 +167,7 @@ Python의 체크포인트 통합 테스트를 포함하려면 **전용 테스트
 | main 배포 | 다섯 검사가 통과하면 Netlify 웹과 Render API/AI를 배포. API와 AI 잡은 병렬 |
 | 법령 및 발의 법안 수집 | 매일 07:13 KST 예약, 09:13 KST 보조 예약. GitHub 예약 실행은 지연될 수 있음 |
 | 데모 초기화 | 매일 04:07 KST 예약, 06:07 KST 보조 예약. 재현 예시와 채팅 할당량을 재생성 |
+| 체크포인트 정리 | Supabase pg_cron이 매일 04:35 KST에 7일 지난 분석을 정리. 잠긴 분석은 보존하고 다음 실행에서 처리 |
 | 직접 배포 | 진행 작업을 비우고 AI → API 순서로 배포한 뒤 SHA와 마이그레이션 확인. 상세 절차는 런북 참고 |
 
 | 문서 | 내용 |

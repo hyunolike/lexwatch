@@ -1,12 +1,12 @@
 flowchart TB
-  accTitle: 선택형 LangGraph 분석과 .NET의 역할 경계
-  accDescr: .NET이 단계 ID와 입력을 고정한다. 운영 기본값은 legacy다. LangGraph를 켜면 decide, tool, verify, repair 노드를 체크포인트에 저장하고 같은 단계의 자동 재시도에서 재개한다.
+  accTitle: 운영 LangGraph 분석과 .NET의 역할 경계
+  accDescr: .NET이 단계 ID와 입력을 고정한다. 운영 LangGraph는 decide, tool, verify, repair 노드를 체크포인트에 저장하고 같은 분석에서 재개한다. legacy는 코드의 기본값이며 롤백 경로로 유지한다.
 
   fixed[".NET StepRun\nanalysis_id = StepRun.Id\nInputJson · 입력 지문 고정"]
   fixed --> mode{"Python /analyze 실행 모드"}
-  mode -->|legacy · 운영 기본값| legacy["횟수와 시간이 제한된 도구 루프\n원문 / 인용 검증 · 보완 최대 1회"]
+  mode -->|legacy · 기본 설정 / 롤백| legacy["횟수와 시간이 제한된 도구 루프\n원문 / 인용 검증 · 보완 최대 1회"]
 
-  subgraph runtimeGraph["langgraph · 선택형 / 운영 미활성화"]
+  subgraph runtimeGraph["langgraph · 운영 사용"]
     direction LR
     decide["decide\n모델 판단"] -->|도구 필요| tool["tool\n읽기 전용 원문 조회"]
     tool -->|다음 판단| decide

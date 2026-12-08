@@ -20,10 +20,11 @@
 | 2026-11-26 | 잠든 AI의 공개 health 호출, 재시도와 수집 실패 알림 보완 | [#41](https://github.com/hyunolike/lexwatch/pull/41), [#43](https://github.com/hyunolike/lexwatch/pull/43), [#44](https://github.com/hyunolike/lexwatch/pull/44) |
 | 2026-12-01 | AI가 쓰이는 다섯 지점과 크리틱 설명을 README에 추가 | [#45](https://github.com/hyunolike/lexwatch/pull/45) |
 | 2026-12-08 | 원문과 인용 검증, 고정 입력과 소유권 기반 저장, 선택형 LangGraph 재개 추가 및 코드 배포 | [#46](https://github.com/hyunolike/lexwatch/pull/46), [명세](../features/agent-reliability/spec.md), [최종 검증](../features/agent-reliability/tasks.md) |
+| 2026-12-08 | 세션 풀러의 스키마와 잠금 PID 보완, 운영 LangGraph 활성화와 실제 재시작·legacy 복귀 검증 | [#48](https://github.com/hyunolike/lexwatch/pull/48), [운영 전환 기록](../features/agent-reliability/reviews/2026-12-08-production-activation.md) |
 
 ## 2026-12-08 운영 배포 확인
 
-배포 기준은 [`43d344fe3cd03e3be90b9103a9121ab92c4a1ff6`](https://github.com/hyunolike/lexwatch/commit/43d344fe3cd03e3be90b9103a9121ab92c4a1ff6)이다. 아래 내용은 해당 배포 직후의 확인 기록이며 계속 갱신되는 상태판이 아니다.
+배포 기준은 [`43d344fe3cd03e3be90b9103a9121ab92c4a1ff6`](https://github.com/hyunolike/lexwatch/commit/43d344fe3cd03e3be90b9103a9121ab92c4a1ff6)이다. 아래 내용은 해당 배포 직후의 확인 기록이며 계속 갱신되는 상태판이 아니다. 이후 LangGraph 운영 전환은 [별도 기록](../features/agent-reliability/reviews/2026-12-08-production-activation.md)에 연결한다.
 
 | 대상 | 확인한 내용 |
 |---|---|
