@@ -77,7 +77,7 @@ Vercel Hobby 팀이 공정 사용 한도(Fluid Active CPU 5시간 28분)에 걸�
 | Netlify 웹 | `deploy-web`이 `web/`에서 `netlify deploy --build --prod` 실행 | 공개 주소 HTTP 200 |
 | Render API와 AI | `deploy-render`가 서비스별로 `render deploys create <서비스 ID> --commit <전체 SHA> --wait` 실행 | API `/health`의 커밋 대조, AI `/health`의 HTTP 200 |
 
-Render CLI는 2.36.0과 체크섬을 고정했다. 같은 서비스의 배포는 서비스별 동시성 그룹에서 순서대로 진행된다. Render 자체 자동 배포는 `render.yaml`에서 끈다. 수동 배포가 필요하면 같은 CLI 명령이나 대시보드의 Manual Deploy를 사용한다.
+Render CLI는 2.36.0과 체크섬을 고정했다. `deploy-render`의 API와 AI는 병렬 매트릭스에서 배포된다. 서비스별 동시성 그룹은 같은 서비스의 배포만 직렬화한다. Render 자체 자동 배포는 `render.yaml`에서 끈다. 수동 배포가 필요하면 같은 CLI 명령이나 대시보드의 Manual Deploy를 사용한다.
 
 Render는 저장소 시크릿 `RENDER_API_KEY`를 사용한다. 키는 Render의 Account Settings → API Keys에서 발급하고 `gh secret set RENDER_API_KEY`로 입력한다. Netlify는 저장소 시크릿 `NETLIFY_AUTH_TOKEN`과 `ci.yml`의 사이트 ID를 사용한다. `web/netlify.toml`에 빌드 명령과 공개 API 주소를 둔다.
 
@@ -161,12 +161,18 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 
 시작 시점과 `/health`에서는 테이블을 만들지 않는다. 그래프 요청이 저장소에 연결할 수 없으면 503 `ANALYSIS_STORAGE`가 반환된다. 동일 분석 ID의 잠금이 사용 중이면 503 `ANALYSIS_BUSY`가 반환된다. `/health`의 200과 별도로 실제 그래프 분석 경로를 확인한다.
 
-### 활성화 순서
+### 코드 배포와 legacy 검증
 
-1. 업무 DB에 nullable `Evidence.ProvenanceJson`을 추가하는 EF 마이그레이션 `20261208033625_EvidenceProvenance`를 적용한다. nullable `StepRuns.InputJson`은 기존 열이다.
-2. 새 계약의 AI를 먼저 `legacy` 모드로 배포한다. 이어서 분석 요청을 `StepRuns.InputJson`에 고정하고 분석 ID와 입력 지문을 보내는 .NET API 및 워커를 배포한다. 테스트 분석을 재시도하고 DB에서 해당 단계의 고정 입력을 확인한다. 검토의 ‘추가 원문 보기’에서 저장된 구절도 확인한다.
-3. 격리 환경에서 `init`을 실행하고 런타임 권한과 세션 잠금을 확인한다. 이 환경에서 `AGENT_RUNTIME=langgraph`를 켜고 실제 공급자로 테스트해 체크포인트 생성, 프로세스 재시작 복구와 `legacy` 전환을 확인한다. 잠들었다 깨어난 뒤의 최초 분석 시간과 Render 메모리, 실제 `LAW_OC`로 판례·행정규칙 상세를 읽을 수 있는지도 측정한다.
-4. 운영 대상 환경에서 같은 초기화와 접속 검사를 완료하고 런타임 DSN을 설정한다. 위 검증을 통과한 뒤 `AGENT_RUNTIME=langgraph`로 AI를 재배포한다. 도구 조회를 마친 분석을 재시작 후 재개해 완료한 노드의 조회가 반복되지 않는지와 초안이 한 버전만 저장되는지를 확인한다. 저장 전에 끝난 외부 호출은 재실행될 수 있다.
+1. 배포 작업 시간 동안 GitHub Actions의 `collect` 예약 실행을 일시 중지하고 수동 수집과 관리자 재실행을 보류한다. 이미 시작한 수집을 마친 뒤 실행 상세에서 `Queued` 또는 `Running`인 실행, `Pending`·`Running`·`RetryScheduled` 단계와 `Analyzing` 그룹이 모두 사라졌는지 본다. 남은 작업이 있으면 배포 작업 시간을 옮긴다.
+2. 코드 배포 중 AI는 `AGENT_RUNTIME=legacy`로 둔다. 일반 `main` 배포에서는 [자동 배포](#자동-배포)의 API와 AI 잡이 병렬로 진행된다. 두 버전이 섞인 동안 옛 AI 응답에는 새 검증과 원문 구절이 빠질 수 있다. 자동 배포를 보류한 수동 배포에서만 AI를 먼저 올리고, 이어서 API와 워커를 배포할 수 있다.
+3. Render의 두 서비스 **배포 기록**에서 현재 운영 중인 배포의 전체 커밋 SHA가 각각 목표 SHA와 일치하는지 확인한다. API의 `/health`는 커밋도 돌려준다. AI의 `/health`는 상태만 돌려주므로 배포 기록으로 AI의 버전을 확인한다. 업무 DB의 `__EFMigrationsHistory`에서 `20261208033625_EvidenceProvenance`가 적용됐고 `Evidence.ProvenanceJson`이 nullable인지 확인한다. nullable `StepRuns.InputJson`은 기존 열이다.
+4. 목표 커밋의 새 .NET API를 거치는 별도 검증 분석으로 워커의 자동 재시도를 확인한다. 같은 커밋을 올린 격리 환경에서 일시적 AI 오류를 재현하고 시도 번호가 증가해도 같은 `StepRun.Id`, `StepRuns.InputJson`과 요청 지문이 유지되는지 확인한다. 관리자 재실행은 새 단계 ID를 만드는 별도 동작이다. 운영 검증 분석에서는 240자 발췌 밖에서 쓰인 구절이 DB에 저장되고 검토 화면의 ‘추가 원문 보기’에 표시되는지 확인한다.
+5. 두 SHA, 업무 DB 마이그레이션, 고정 입력의 자동 재시도와 원문 저장·표시 확인을 모두 마친 뒤 수집과 신규 업무 분석을 재개한다. 이 시점의 분석 모드는 `legacy`다.
+
+### LangGraph 활성화
+
+1. 코드 배포와 `legacy` 검증을 마친다. 격리 환경에서 `init`을 실행하고 런타임 권한과 세션 잠금을 확인한다. 이 환경에서 `AGENT_RUNTIME=langgraph`를 켜고 실제 공급자로 테스트해 체크포인트 생성, 프로세스 재시작 복구와 `legacy` 전환을 확인한다. 잠들었다 깨어난 뒤의 최초 분석 시간과 Render 메모리, 실제 `LAW_OC`로 판례·행정규칙 상세를 읽을 수 있는지도 측정한다.
+2. 운영 대상 환경에서 두 서비스의 SHA와 `legacy` 검증 결과를 다시 대조한다. 같은 초기화와 접속 검사를 완료하고 런타임 DSN을 설정한 뒤 `AGENT_RUNTIME=langgraph`로 AI를 재배포한다. 도구 조회를 마친 분석을 재시작 후 재개해 완료한 노드의 조회가 반복되지 않는지와 초안이 한 버전만 저장되는지를 확인한다. 저장 전에 끝난 외부 호출은 재실행될 수 있다.
 
 ### 롤백과 정리
 
