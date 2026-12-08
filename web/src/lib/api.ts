@@ -57,6 +57,7 @@ export interface EvidenceItem {
   sourceUrl: string | null;
   /** 근거 본문 앞부분(최대 240자) */
   excerpt?: string;
+  body?: string;
   passages?: { text: string; body_sha256: string; source_sha256: string }[];
 }
 

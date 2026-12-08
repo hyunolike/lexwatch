@@ -103,3 +103,60 @@ def test_branch_article_ids_match_existing_korean_article_order():
     assert canonical_id("law:1:10의2") == "law:1:제10조의2"
     assert canonical_id("law:1:제10조의2") == "law:1:제10조의2"
     assert canonical_id("oldnew:1:10") == "oldnew:1:제10조"
+
+
+@pytest.mark.parametrize("legal_text", ["", "이 고시는 1월부터 시행한다."])
+async def test_supplement_acquisition_excludes_metadata(legal_text):
+    from app.agent.evidence import source_digest
+    from app.lawapi import LawApiError
+
+    def handler(request):
+        if request.url.path.endswith("lawSearch.do"):
+            return httpx.Response(200, json={"AdmRulSearch": {"admrul": {"행정규칙일련번호": "8", "행정규칙명": "고시"}}})
+        unit = {"부칙공포번호": "메타123", "부칙공포일자": "20260101", "부칙내용": legal_text}
+        return httpx.Response(200, json={"AdmRulService": {"부칙": {"부칙단위": [unit]}}})
+    api = LawApi(httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test")
+    tools = Tools(api, LexicalRetrieverProvider(), "", "")
+    if legal_text:
+        assert (await api.administrative_rule("8"))["body"] == legal_text
+        item, = await tools.run("search_subordinate", {"query": "고시"})
+        assert item.body == legal_text and item.source_sha256 == source_digest(legal_text)
+    else:
+        with pytest.raises(LawApiError):
+            await api.administrative_rule("8")
+        assert await tools.run("search_subordinate", {"query": "고시"}) == []
+
+
+async def test_long_search_detail_selects_a_matching_passage_with_original_hash():
+    from app.agent.evidence import source_digest
+
+    body = "앞부분 자료입니다. " * 600 + "\n\n근로시간의 예외는 서면 합의를 확인한다.\n\n" + "다음 단락. " * 800
+    def handler(request):
+        if request.url.path.endswith("lawSearch.do"):
+            return httpx.Response(200, json={"PrecSearch": {"prec": {"판례일련번호": "7", "사건명": "근로시간"}}})
+        return httpx.Response(200, json={"PrecService": {"판례내용": body}})
+    api = LawApi(httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test")
+    tool = Tools(api, LexicalRetrieverProvider(), "", "")
+    item, = await tool.run("search_precedent", {"query": "근로시간의 예외"})
+    assert "근로시간의 예외는 서면 합의를 확인한다." in item.body
+    assert item.truncated and len(item.body) <= 4000 and item.body in body
+    assert item.source_sha256 == source_digest(body.strip()) and item.body_sha256 == source_digest(item.body)
+
+
+async def test_unlabelled_supplement_container_values_are_not_text_leaves():
+    from app.lawapi import LawApiError
+
+    data = {"AdmRulService": {"부칙": {"content": "20260101"}}}
+    api = LawApi(httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=data))), oc="test")
+    with pytest.raises(LawApiError, match="본문 없음"):
+        await api.administrative_rule("8")
+
+
+def test_model_context_keeps_the_entire_exact_limit_body_when_it_fits():
+    from app.agent.context import render_sources
+    from app.schemas import Evidence
+
+    body = "가" * 3998 + "예외"
+    item = Evidence(id="prec:7", title="판례", kind="precedent", body=body, content_level="source_text")
+    block, shown = render_sources([item], None, 8000)
+    assert body in block and shown == {item.id}

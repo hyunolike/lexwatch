@@ -11,7 +11,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.agent.evidence import canonical_id, evidence_text
+from app.agent.context import TOOL_NOTICE_ROOM, render_sources
+from app.agent.evidence import TOOL_CONTEXT_LIMIT, canonical_id
 from app.agent.loop import get_law_api
 from app.agent.tools import TOOL_SCHEMAS, Tools, clip
 from app.agent.validation import citation_problem, evidence_index, validate_citations
@@ -75,26 +76,19 @@ EVIDENCE_BUDGET = 4_500  # Groq free tier counts the prompt against 8,000 tokens
 EVIDENCE_ITEM_LIMIT = 800
 
 
+def _evidence_context(evidence: list[Evidence], draft: list[DraftLine], question: str, law: LawSummary | None,
+                      limit: int = EVIDENCE_BUDGET):
+    hints: dict[str, list[str]] = {}
+    for line in draft:
+        for cite in line.citations:
+            hints.setdefault(canonical_id(cite), []).append(line.sentence)
+    order = sorted(evidence, key=lambda e: (canonical_id(e.id) not in hints, e.kind != "oldnew"))
+    return render_sources(order, law, limit, item_limit=EVIDENCE_ITEM_LIMIT, query=question,
+                          hints={key: "\n".join(lines) for key, lines in hints.items()})
+
+
 def evidence_block(evidence: list[Evidence], draft: list[DraftLine]) -> str:
-    if not evidence:
-        return "(없음)"
-    cited = {c for d in draft for c in d.citations}
-    order = sorted(range(len(evidence)), key=lambda i: (evidence[i].id not in cited, evidence[i].kind != "oldnew", i))
-    used = 0
-    full: dict[int, str] = {}
-    for i in order:
-        e = evidence[i]
-        text = f"[{e.id}] {e.title}\n{clip(evidence_text(e), EVIDENCE_ITEM_LIMIT)}"
-        if used + len(text) > EVIDENCE_BUDGET:
-            continue
-        full[i] = text
-        used += len(text)
-    # Bodies that did not fit are listed by id only (titles alone cost ~3,000 chars on a 54-item review).
-    rest = [e.id for i, e in enumerate(evidence) if i not in full]
-    parts = [full[i] for i in sorted(full)]
-    if rest:
-        parts.append("본문 생략(필요하면 get_article로 확인): " + ", ".join(rest))
-    return "\n\n".join(parts)
+    return _evidence_context(evidence, draft, "", None)[0]
 
 
 def draft_block(draft: list[DraftLine]) -> str:
@@ -166,7 +160,9 @@ async def review_chat(req: ReviewChatRequest, llm: LLMProvider | None = None) ->
     deadline = _now() + DEADLINE_S
     tools = Tools(get_law_api(), get_retriever(), "", "",
                   mst=req.law.mst if req.law else None, law_id=req.law.law_id if req.law else "")
-    ev = evidence_block([e for e in known.values() if citation_problem(e, req.law) is None], req.draft)
+    ev, visible = _evidence_context([e for e in known.values() if citation_problem(e, req.law) is None],
+                                    req.draft, req.question, req.law)
+    context_left = TOOL_CONTEXT_LIMIT - len(ev)
     messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM + f"\n\n근거 목록:\n{ev}\n\n검토 중인 초안(근거가 아님):\n{draft_block(req.draft)}"}]
     # Client-supplied assistant turns are never replayed as assistant messages (they could be forged).
     # Earlier user questions go into one clearly labelled user-context block instead.
@@ -221,10 +217,13 @@ async def review_chat(req: ReviewChatRequest, llm: LLMProvider | None = None) ->
                     except ValueError:
                         return _refuse(provider, reason="evidence_conflict")
                     acquisitions.extend(scoped)
-                    result = "\n\n".join(
-                        f"[{e.id}] {e.title}\n{clip(evidence_text(e), EVIDENCE_ITEM_LIMIT)}"
-                        for e in scoped if citation_problem(e, req.law) is None
-                    ) or "인용할 수 있는 원문 없음"
+                    eligible = [e for e in scoped if citation_problem(e, req.law) is None]
+                    result, shown = _evidence_context(eligible, req.draft, req.question, req.law,
+                                                      context_left - TOOL_NOTICE_ROOM * (MAX_TOOL_CALLS - used))
+                    visible.update(shown)
+                room = context_left - TOOL_NOTICE_ROOM * (MAX_TOOL_CALLS - used)
+                result = result[:room]
+                context_left -= len(result)
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
             continue
 
@@ -239,7 +238,7 @@ async def review_chat(req: ReviewChatRequest, llm: LLMProvider | None = None) ->
         if not final.citations or not final.answer.strip():
             return _refuse(provider, reason="no_valid_citation")
         problems = validate_citations(
-            [MemoSentence(sentence=final.answer, citations=final.citations)], known.values(), law=req.law,
+            [MemoSentence(sentence=final.answer, citations=final.citations)], (known[k] for k in visible), law=req.law,
         )
         if problems:
             if nudged:

@@ -229,3 +229,76 @@ def test_evidence_block_keeps_cited_bodies_within_budget():
     assert "[law:L1:40] 제40조\n가" in block  # the cited one keeps its body even though it is last
     assert "본문 생략" in block and "law:L1:39" in block
     assert all(f"law:L1:{n}" in block for n in range(1, 41))  # every id is still listed
+
+
+@pytest.mark.parametrize("pinned_first", [True, False])
+@pytest.mark.parametrize("same", [True, False])
+async def test_chat_checks_substantive_legacy_against_pinned_digest(monkeypatch, pinned_first, same):
+    from app.agent.evidence import original_evidence
+    from tests.test_agent import LAW
+
+    source = original_evidence(id="law:001872:제23조", kind="law", title="신고 기한", body="90일 이내 신고한다.",
+                               source_id="001872", source_mst=LAW["mst"], source_url="https://www.law.go.kr/")
+    legacy = Evidence(id="law:001872:23", kind="law", title="신고 기한", body=source.body if same else "30일 이내 신고한다.")
+    stored, found = (source, legacy) if pinned_first else (legacy, source)
+    async def fetch(*_):
+        return [found]
+    monkeypatch.setattr(rc.Tools, "run", fetch)
+    llm = Scripted(ToolCall(id="c", name="get_article", arguments={"law_id":"001872","article_no":"23"}),
+                   {"answer":"90일이에요.", "citations":[source.id]})
+    value = await review_chat(ReviewChatRequest(run_id="r", evidence=[stored], question="제23조의 신고 기한은?", law=LAW), llm)
+    assert value.refused == (not same)
+    assert value.citations == ([stored.id] if same else [])
+
+
+async def test_chat_model_sees_second_passage_after_a_long_primary_body():
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+    quote = "서면 합의가 있으면 예외를 적용한다."
+    passage = EvidencePassage(text=quote, body_sha256=source_digest(quote), source_sha256="a"*64)
+    source = Evidence(id="prec:1", kind="precedent", title="근로시간 판례", body="가"*2600,
+                      content_level="source_text", passages=[passage])
+    llm = Recording({"answer": "서면 합의를 확인해요.", "citations":[source.id]})
+    request = ReviewChatRequest(run_id="r", question="개정된 근로시간의 예외는?", evidence=[source],
+                                draft=[rc.DraftLine(sentence="근로시간 예외 검토", citations=[source.id])])
+    assert not (await review_chat(request, llm)).refused
+    assert quote in llm.sent[0]["content"].split("근거 목록:\n")[-1].split("검토 중인 초안")[0]
+
+
+async def test_chat_refuses_id_whose_body_was_omitted():
+    sources = [Evidence(id=f"law:L1:{i}", kind="law", title="근로시간", body="가"*2000) for i in range(40)]
+    answer = {"answer":"의무가 있어요.", "citations":[sources[-1].id]}
+    llm = Recording(answer, answer)
+    response = await review_chat(ReviewChatRequest(run_id="r", question="개정된 근로시간은?", evidence=sources), llm)
+    assert response.refused and not response.citations
+
+
+@pytest.mark.parametrize("source_first", [True, False])
+async def test_chat_recognizes_legacy_precedent_listings_and_keeps_the_original(source_first):
+    from app.agent.evidence import original_evidence
+    original = original_evidence(id="prec:7", kind="precedent", title="근로시간 판례",
+                                 body="근로시간은 실제 근무를 기준으로 한다.", source_id="7",
+                                 source_url="https://www.law.go.kr/판례/(일련번호)7")
+    listing = Evidence(id="prec:7", kind="precedent", title="검색 결과", body="사건명 (대법원, 20260101, 2026다1)")
+    evidence = [original, listing] if source_first else [listing, original]
+    llm = Recording({"answer":"실제 근무를 기준으로 해요.", "citations":["prec:7"]})
+    reply = await review_chat(ReviewChatRequest(run_id="r", question="개정 근거를 설명해 줘", evidence=evidence), llm)
+    assert not reply.refused and reply.citations == ["prec:7"]
+    assert original.body in llm.sent[0]["content"] and listing.body not in llm.sent[0]["content"]
+
+
+async def test_chat_window_uses_the_cited_draft_line_to_locate_late_source_text():
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+
+    quote = "서면 동의를 받은 예외에는 별도 기한이 있다."
+    text = ("나" * 1600) + quote + ("다" * 1200)
+    passage = EvidencePassage(text=text, body_sha256=source_digest(text), source_sha256="a" * 64)
+    source = Evidence(id="prec:1", kind="precedent", title="신고", body="가"*2600,
+                      content_level="source_text", passages=[passage])
+    llm = Recording({"answer":"별도 기한이 있어요.", "citations":[source.id]})
+    request = ReviewChatRequest(run_id="r", question="개정 근거를 설명해 줘", evidence=[source],
+                               draft=[rc.DraftLine(sentence=quote, citations=[source.id])])
+    assert not (await review_chat(request, llm)).refused
+    block = llm.sent[0]["content"].split("근거 목록:\n")[-1].split("검토 중인 초안")[0]
+    assert quote in block

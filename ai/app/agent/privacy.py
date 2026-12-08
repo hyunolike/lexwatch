@@ -13,7 +13,7 @@ from app.errors import AnalysisError
 
 _SECRET_ENV = ("AI_TOKEN", "NVIDIA_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN", "LAW_OC")
 _CREDENTIAL_NAME = (
-    r"(?:oc|law[_-]?oc|(?:x[_-]?)?api[_-]?key|(?:nvidia|groq)[_-]?api[_-]?key|"
+    r"(?:oc|law[_-]?oc|service[_-]?key|(?:x[_-]?)?api[_-]?key|(?:nvidia|groq)[_-]?api[_-]?key|"
     r"(?:access[_-]?|refresh[_-]?|(?:x[_-]?)?ai[_-]?|cloudflare[_-]?api[_-]?)?token|"
     r"(?:proxy[_-]?)?authorization|password|client[_-]?secret|cookie|set[_-]?cookie|agent[_-]?checkpoint[_-]?dsn)"
 )
@@ -42,7 +42,7 @@ def unsafe_data(value):
     def private(item):
         if isinstance(item, Mapping):
             return any(
-                not isinstance(key, str) or _PRIVATE_FIELD.fullmatch(key) or private(key) or private(val)
+                not isinstance(key, str) or _PRIVATE_FIELD.fullmatch(unquote(key)) or private(key) or private(val)
                 for key, val in item.items()
             )
         if isinstance(item, (list, tuple)):

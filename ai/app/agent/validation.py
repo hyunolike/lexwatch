@@ -9,7 +9,7 @@ import time
 
 from pydantic import BaseModel, ConfigDict
 
-from app.agent.evidence import canonical_id, evidence_text, merge_evidence
+from app.agent.evidence import TOOL_CONTEXT_LIMIT, canonical_id, evidence_text, merge_evidence, source_digest
 from app.agent.models import SUPPORT_REASON_LIMIT, SupportCheck
 from app.agent.prompts import TRUNC_MARK
 from app.agent.tools import BODY_LIMIT
@@ -31,6 +31,9 @@ def evidence_index(evidence: Iterable[Evidence], *, law: LawSummary | None = Non
         # Check the individual acquisitions before that loss of provenance.
         for field in ("source_mst", "source_sha256"):
             value = getattr(item, field)
+            if (field == "source_sha256" and item.content_level == "legacy" and
+                    citation_problem(item, law) is None):
+                value = source_digest(item.body)
             if value and identities.setdefault((key, field), value) != value:
                 raise ValueError("EVIDENCE_CONFLICT")
         if key not in indexed:
@@ -40,16 +43,24 @@ def evidence_index(evidence: Iterable[Evidence], *, law: LawSummary | None = Non
         if law and law.mst and _law_id(item) == law.law_id and source_mst and source_mst != law.mst:
             raise ValueError("EVIDENCE_CONFLICT")
         before = indexed[key]
+        if before.content_level != item.content_level:
+            legacy, source = (before, item) if before.content_level == "legacy" else (item, before)
+            if (legacy.content_level == "legacy" and source.content_level == "source_text"
+                    and citation_problem(legacy, law) is None and source_digest(legacy.body) != source.source_sha256):
+                raise ValueError("EVIDENCE_CONFLICT")
         if citation_problem(item, law):
             continue
-        if citation_problem(before, law) or (item.source_mst and not before.source_mst):
+        if (citation_problem(before, law) or (item.source_mst and not before.source_mst)
+                or (before.content_level == "legacy" and item.content_level == "source_text")):
             indexed[key] = item.model_copy(update={"id": before.id})
+            continue
+        if before.content_level == "source_text" and item.content_level == "legacy":
             continue
         if before.source_mst and not item.source_mst:
             continue
         merged = merge_evidence(before, item)
-        if item.truncated and merged.passages != before.passages:
-            merged = merged.model_copy(update={"truncated": True})
+        if before.truncated or item.truncated:
+            merged = merged.model_copy(update={"truncated": merged.source_sha256 != source_digest(merged.body)})
         indexed[key] = merged
     return indexed
 
@@ -190,6 +201,9 @@ async def verify_memo(
             for key, (passages, truncated) in cited.items()
         ],
     }
+    # Every cited passage must fit together for a complete support decision.
+    if len(json.dumps(payload["evidence"], ensure_ascii=False)) > TOOL_CONTEXT_LIMIT:
+        return unavailable("CONTEXT_BUDGET_EXCEEDED")
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         if propagate_timeout:

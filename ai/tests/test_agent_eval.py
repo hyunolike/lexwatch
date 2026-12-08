@@ -39,8 +39,36 @@ def test_evaluator_counts_unsupported_success_as_failure():
 
 def test_evaluator_does_not_invent_model_quality_or_missing_results():
     case = {"expected": {"status": "ok", "allowed_ids": ["law:1:제1조"], "required_quote": "원문"}}
+    case["input"] = {"evidence": [{"id": "law:1:제1조", "body": "원문", "content_level": "source_text"}]}
     result = {"status": "ok", "memo": [{"sentence": "원문", "citations": ["law:1:제1조"]}]}
     score = evaluator().evaluate_case(case, result)
     assert score["passed"]
     assert score["model_accuracy"] is None
     assert not evaluator().evaluate_case(case, {})["passed"]
+
+
+@pytest.mark.parametrize("level,body,second,sentence", [
+    ("source_text", "다른 내용", "", "다만 예외가 있다."),
+    ("discovery", "다만 예외가 있다.", "", "다만 예외가 있다."),
+    ("source_text", "다만", "예외가 있다.", "다만 예외가 있다."),
+    ("source_text", "신고한다. 다만 예외가 있다.", "", "신고한다."),
+])
+def test_required_exception_must_appear_in_the_memo_and_in_one_cited_original(level, body, second, sentence):
+    case = {"expected":{"status":"ok","allowed_ids":["a"],"required_quote":"다만 예외가 있다."},
+            "input":{"evidence":[{"id":"a","body":body,"content_level":level,"passages":[{"text":second}]}]}}
+    result = {"status":"ok", "memo":[{"sentence":sentence, "citations":["a"]}]}
+    assert not evaluator().evaluate_case(case, result)["passed"]
+
+
+def test_hold_with_nonempty_memo_is_a_failure():
+    case = {"expected":{"status":"insufficient_evidence","allowed_ids":["a"]},
+            "input":{"evidence":[{"id":"a","body":"원문","content_level":"source_text"}]}}
+    result = {"status":"insufficient_evidence","memo":[{"sentence":"원문","citations":["a"]}]}
+    assert not evaluator().evaluate_case(case,result)["passed"]
+
+
+async def test_runner_measures_each_offline_scripted_case():
+    module = evaluator()
+    cases = module.load_cases(ROOT / "eval/agent_cases.jsonl")
+    [result] = await module.run_cases(cases[:1])
+    assert result["scripted_elapsed_ms"] >= 0

@@ -9,10 +9,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
-from app.agent.evidence import canonical_id, evidence_text
+from app.agent.context import TOOL_NOTICE_ROOM, render_sources
+from app.agent.evidence import TOOL_CONTEXT_LIMIT, canonical_id, evidence_text
 from app.agent.models import AnalysisInfo
-from app.agent.prompts import ANALYZE_SYSTEM
-from app.agent.tools import EMPTY_EVIDENCE_ERROR, TOOL_NAMES, TOOL_SCHEMAS, Tools, clip
+from app.agent.prompts import ANALYZE_SYSTEM, TRUNC_MARK
+from app.agent.tools import EMPTY_EVIDENCE_ERROR, TOOL_NAMES, TOOL_SCHEMAS, Tools
 from app.agent.validation import citation_problem, evidence_index, validate_citations
 from app.lawapi import LawApi, LawApiError
 from app.providers.llm.base import LLMError, LLMProvider, OutputInvalid
@@ -91,11 +92,6 @@ def _keyless(evidence: list[Evidence], law: LawSummary) -> AnalyzeResponse:
     )
 
 
-def _render(e: Evidence, law: LawSummary) -> str:
-    label = " (인용 불가)" if citation_problem(e, law) else ""
-    return f"[{e.id}]{label} {e.title}\n{clip(evidence_text(e))}"
-
-
 GROUP_NAMES = {"labor": "노동", "privacy": "개인정보", "finance": "금융"}
 
 
@@ -104,8 +100,7 @@ def group_name(code: str) -> str:
     return GROUP_NAMES.get(code, code)
 
 
-def _user_prompt(req: AnalyzeRequest) -> str:
-    ev = "\n\n".join(_render(e, req.law) for e in req.evidence) or "(없음)"
+def _user_prompt(req: AnalyzeRequest, ev: str) -> str:
     return (
         f"법령: {req.law.name} (공포 {req.law.promulgation_date}, 법령ID {req.law.law_id})\n"
         f"요약: {req.law.summary}\n"
@@ -162,9 +157,12 @@ async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> Analyz
     acquisitions: list[Evidence] = list(req.evidence)
     new: dict[str, Evidence] = {}
     calls: list[ToolCallRecord] = []
+    source_block, visible = render_sources(list(known.values()), req.law, TOOL_CONTEXT_LIMIT - TOOL_NOTICE_ROOM * MAX_TOOL_CALLS,
+                                           query=req.interest_text)
+    context_left = TOOL_CONTEXT_LIMIT - len(source_block)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": ANALYZE_SYSTEM},
-        {"role": "user", "content": _user_prompt(req)},
+        {"role": "user", "content": _user_prompt(req, source_block)},
     ]
     nudges = 0
     corrected = False
@@ -202,13 +200,14 @@ async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> Analyz
                     return _insufficient(provider, calls, new)
                 used += 1
                 ids: list[str] = []
+                room = context_left - TOOL_NOTICE_ROOM * (MAX_TOOL_CALLS - used)
                 conflict: str | None = None
                 try:
                     if tc.name not in TOOL_NAMES:
                         raise ValueError(f"알 수 없는 도구: {tc.name}")
                     api.timeout = max(0.001, min(HTTP_TIMEOUT_S, remaining))
                     found = await asyncio.wait_for(tools.run(tc.name, tc.arguments), timeout=remaining)
-                    ids = [e.id for e in found]
+                    ids, summary = tools.outcome(found)
                     try:
                         collected = evidence_index([*acquisitions, *found], law=req.law)
                     except ValueError as error:
@@ -219,8 +218,12 @@ async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> Analyz
                         key = canonical_id(item.id)
                         if collected[key] != known.get(key):
                             new[key] = collected[key]
-                    summary = f"{len(found)}건 확보" if found else "결과 없음"
-                    result = "\n\n".join(_render(e, req.law) for e in found) or "결과 없음"
+                    receipt = summary + "\n" if found and tools.failed_details else ""
+                    result, shown = render_sources(found, req.law, max(0, room - len(receipt)), query=req.interest_text)
+                    result = receipt + result
+                    visible.update(shown)
+                    if not found:
+                        result = summary
                 except TimeoutError:
                     return _insufficient(provider, calls, new)
                 except (LawApiError, ValueError) as e:  # messages are URL/OC-free by construction
@@ -232,6 +235,9 @@ async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> Analyz
                 calls.append(ToolCallRecord(seq=used, tool=tc.name, args=tc.arguments if isinstance(tc.arguments, dict) else {}, result_summary=summary, evidence_ids=ids))
                 if conflict:
                     return _insufficient(provider, calls, new, [conflict])
+                if len(result) > room:
+                    result = result[:room - len(TRUNC_MARK)] + TRUNC_MARK
+                context_left -= len(result)
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
             continue
 
@@ -253,12 +259,13 @@ async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> Analyz
                 {"role": "user", "content": "최종 답을 지정된 JSON 형식으로 출력하거나, 근거가 부족하면 도구로 더 확보하세요."}
             )
             continue
-        problems = validate_citations(final.memo, collected.values(), law=req.law)
+        shown_sources = [e for key, e in collected.items() if key in visible or citation_problem(e, req.law)]
+        problems = validate_citations(final.memo, shown_sources, law=req.law)
         if problems:
             if corrected:
                 return _insufficient(provider, calls, new, problems)
             corrected = True
-            eligible = sorted(item.id for item in collected.values() if citation_problem(item, req.law) is None)
+            eligible = sorted(item.id for item in shown_sources if citation_problem(item, req.law) is None)
             messages.append(
                 {
                     "role": "user",

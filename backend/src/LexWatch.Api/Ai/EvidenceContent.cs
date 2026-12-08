@@ -21,7 +21,7 @@ public static partial class EvidenceContent
     public static string Normalize(string text) => string.Join('\n', text.Normalize().Replace("\r\n", "\n").Replace('\r', '\n')
         .Split('\n').Select(line => line.TrimEnd()));
 
-    [GeneratedRegex(@"^(?:제)?(\d+)(?:조)?(?:의(\d+))?(?:조)?$")]
+    [GeneratedRegex(@"^(?:제)?(\d+)(?:조(?:의(?<branch>\d+))?|의(?<branch>\d+)조?)?$")]
     private static partial Regex ArticleNumber();
 
     public static string Key(string id)
@@ -30,7 +30,7 @@ public static partial class EvidenceContent
         if (fields.Length != 3 || fields[0] is not ("law" or "oldnew")) return id;
         var m = ArticleNumber().Match(fields[2].Trim());
         return m.Success ? $"{fields[0]}:{fields[1]}:제{m.Groups[1].Value}조" +
-            (m.Groups[2].Success ? "의" + m.Groups[2].Value : "") : id;
+            (m.Groups["branch"].Success ? "의" + m.Groups["branch"].Value : "") : id;
     }
 
     public static Evidence Read(EvidenceRow row)
@@ -174,7 +174,7 @@ public static partial class EvidenceContent
             if (current.Source_sha256 != incoming.Source_sha256) throw new EvidenceHold("EVIDENCE_CONFLICT");
             (current, incoming) = (WithId(incoming, current.Id), current);
         }
-        var priorCount = current.Passages.Count;
+
         var known = Parts(current).Select(Digest).ToHashSet();
         foreach (var text in Parts(incoming))
         {
@@ -183,7 +183,8 @@ public static partial class EvidenceContent
             if (current.Passages.Count >= 2) throw new EvidenceHold("CONTEXT_BUDGET_EXCEEDED");
             current.Passages.Add(new EvidencePassage { Text = text, Body_sha256 = hash, Source_sha256 = incoming.Source_sha256! });
         }
-        if (current.Passages.Count > priorCount && incoming.Truncated) current.Truncated = true;
+        if (current.Truncated || incoming.Truncated)
+            current.Truncated = current.Source_sha256 != Digest(current.Body);
         return current;
     }
 

@@ -594,6 +594,36 @@ async def test_persisted_outputs_exclude_configured_plaintext_and_structured_cre
                 assert not any(sentinel in item for item in persisted)
 
 
+async def test_external_service_key_is_excluded_from_every_durable_output(store):
+    from app.errors import AnalysisError
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    sentinel = "synthetic-external-service-value"
+    r = identified()
+    question = f"확인할 주소 https://example.invalid/?service%4bey={sentinel}"
+    result = await analyze(r, Scripted({"memo": [], "open_questions": [question]}))
+    assert result.analysis.termination_reason == "UNSAFE_SOURCE_DATA"
+    assert await analyze(r, Scripted()) == result
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        checkpoint = empty_checkpoint()
+        cfg = {"configurable": {"thread_id": owner.thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint["id"]}}
+        private = {"sErViCe_Key": sentinel}
+        with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+            await owner.saver.aput(cfg, checkpoint, {"label": private}, {})
+        with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+            await owner.saver.aput_writes(cfg, [("memo", {"service-key": sentinel})], "test-task")
+        with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+            await owner.finish({"open_questions": [question]}, 0)
+        async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as db:
+            saved = [result.model_dump_json().encode(), json.dumps((await owner.snapshot())["result"]).encode()]
+            for table, column in (("checkpoints", "convert_to(checkpoint::text||metadata::text,'UTF8')"),
+                                  ("checkpoint_blobs", "blob"), ("checkpoint_writes", "blob")):
+                rows = await (await db.execute(f"SELECT {column} FROM agent_runtime.{table} WHERE thread_id=%s",
+                                              (owner.thread_id,))).fetchall()
+                saved.extend(row[0] for row in rows if row[0])
+            assert all(sentinel.encode() not in value for value in saved)
+
+
 async def test_request_deadline_bounds_final_commit_and_reuses_completed_graph(store, monkeypatch):
     from app.agent import runtime
     from app.agent.budget import AnalysisBudget
@@ -680,3 +710,30 @@ async def test_saver_preserves_public_effective_metadata_and_its_precedence(stor
         updated = await owner.saver.aput(config, c, {"label": "explicit"}, {})
         stored = await owner.saver.aget_tuple(updated)
         assert stored.metadata == {"label": "explicit", "kind": "public", "extra": 3}
+
+
+async def test_selected_detail_failure_is_retained_in_saved_trace_and_cached_response(store, monkeypatch):
+    from app.agent import loop
+    from app.lawapi import LawApi
+
+    def handler(request):
+        if request.url.path.endswith("lawSearch.do"):
+            return httpx.Response(200, json={"PrecSearch": {"prec": [
+                {"판례일련번호": "71", "사건명": "판례"}, {"판례일련번호": "72", "사건명": "판례"}]}})
+        if request.url.params["ID"] == "71":
+            return httpx.Response(403, text="private-upstream-detail")
+        return httpx.Response(200, json={"PrecService": {"판례내용": "근로시간을 확인한다."}})
+
+    api = LawApi(httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test")
+    monkeypatch.setattr(loop, "get_law_api", lambda: api)
+    r = identified()
+    value = await analyze(r, Scripted(tc("search_precedent", query="근로시간"), {"memo": [], "open_questions": ["보류"]}))
+    assert await analyze(r, Scripted()) == value
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        cached = (await owner.snapshot())["result"]
+        snapshot = await owner.saver.aget_tuple({"configurable": {"thread_id": owner.thread_id}})
+        for call in [snapshot.checkpoint["channel_values"]["calls"][0], cached["tool_calls"][0]]:
+            assert set(call["evidence_ids"]) == {"prec:71", "prec:72"}
+            assert "상세 조회 실패: prec:71" in call["result_summary"]
+        assert [e["id"] for e in cached["new_evidence"]] == ["prec:72"]
+        assert "private-upstream-detail" not in str(cached) + str(snapshot.checkpoint)

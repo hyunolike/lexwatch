@@ -142,7 +142,7 @@ async def test_legacy_text_cannot_inherit_the_version_of_an_aliased_article(pinn
 
     llm = Scripted({"checks": [verdict()]})
     checks = await verify_memo([memo()], evidence, llm, time.monotonic() + 10, law=LAW_SUMMARY)
-    assert (checks[0].verdict, checks[0].evidence_id, checks[0].quote) == ("supported", evidence[0].id, QUOTE)
+    assert (checks[0].verdict, checks[0].evidence_id, checks[0].quote) == ("uncertain", None, None)
 
 
 async def test_verifier_preserves_an_explicit_unsupported_verdict():
@@ -183,3 +183,34 @@ async def test_verifier_provider_output_error_does_not_leak_its_payload():
     llm = Scripted(OutputInvalid("untrusted payload"))
     checks = await verify_memo([memo()], [ARTICLE], llm, time.monotonic() + 10)
     assert checks[0].verdict == "uncertain" and "untrusted payload" not in checks[0].reason
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equal_excerpts_conservatively_merge_truncation(reverse):
+    from app.agent.validation import evidence_index
+    a = ARTICLE.model_copy(update={"source_sha256": source_digest(ARTICLE.body + "후속 조항")})
+    b = a.model_copy(update={"truncated":True})
+    items = [b,a] if reverse else [a,b]
+    assert evidence_index(items)[a.id].truncated
+    whole = a.model_copy(update={"body": ARTICLE.body + "후속 조항"})
+    assert not evidence_index([whole,b])[a.id].truncated
+
+
+def test_malformed_double_article_suffix_is_not_a_citation():
+    assert validate_citations([memo("law:001872:제50조조")], [ARTICLE])
+
+
+async def test_verifier_holds_when_cited_passages_exceed_the_total_source_budget():
+    articles = [ARTICLE.model_copy(update={"id":f"prec:{n}", "kind":"precedent", "body":"원문" * 1900}) for n in range(3)]
+    lines = [memo(item.id) for item in articles]
+    llm = Scripted({"checks":[verdict(i, e.id, "원문") for i,e in enumerate(articles)]})
+    checks = await verify_memo(lines, articles, llm, time.monotonic()+10)
+    assert llm.calls == 0
+    assert all(c.verdict == "uncertain" and "CONTEXT_BUDGET_EXCEEDED" in c.reason for c in checks)
+
+
+def test_pinned_upgrade_of_a_substantive_legacy_body_requires_a_full_digest():
+    from app.agent.validation import evidence_index
+    legacy = Evidence(id=ARTICLE.id, kind="law", title="이전 자료", body=ARTICLE.body)
+    with pytest.raises(ValueError, match="EVIDENCE_CONFLICT"):
+        evidence_index([legacy, ARTICLE], law=LAW_SUMMARY)

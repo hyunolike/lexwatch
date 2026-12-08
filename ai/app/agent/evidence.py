@@ -8,6 +8,8 @@ import unicodedata
 
 from app.schemas import Evidence, EvidencePassage
 
+TOOL_CONTEXT_LIMIT = 8000
+
 
 def normalize_source(text: str) -> str:
     return "\n".join(line.rstrip() for line in unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n").split("\n"))
@@ -20,9 +22,10 @@ def source_digest(text: str) -> str:
 def canonical_id(value: str) -> str:
     parts = value.split(":", 2)
     if len(parts) == 3 and parts[0] in {"law", "oldnew"}:
-        match = re.fullmatch(r"(?:제)?(\d+)(?:조)?(?:의(\d+))?(?:조)?", parts[2].strip())
+        match = re.fullmatch(r"(?:제)?(\d+)(?:조(?:의(\d+))?|의(\d+)조?)?", parts[2].strip())
         if match:
-            branch = f"의{match[2]}" if match[2] else ""
+            branch_no = match[2] or match[3]
+            branch = f"의{branch_no}" if branch_no else ""
             return f"{parts[0]}:{parts[1]}:제{match[1]}조{branch}"
     return value
 
@@ -33,12 +36,25 @@ def evidence_text(evidence: Evidence) -> str:
     return "\n\n".join(parts)
 
 
+def passage_window(text: str, limit: int, query: str = "") -> str:
+    """Keep an exact source slice around the query and its surrounding text."""
+    if len(text) <= limit:
+        return text
+    terms = [*query.splitlines(), *sorted(query.split(), key=len, reverse=True)]
+    match = next((text.find(term) for term in terms if term and term in text), 0)
+    start = max(0, min(match - limit // 3, len(text) - limit))
+    paragraph = text.rfind("\n", start, match)
+    if paragraph >= start and match - paragraph < limit // 3:
+        start = min(paragraph + 1, len(text) - limit)
+    return text[start:start + limit]
+
+
 def original_evidence(*, id: str, kind: str, title: str, body: str, source_id: str,
-                      source_url: str, source_mst: str | None = None, effective_date=None) -> Evidence:
+                      source_url: str, source_mst: str | None = None, effective_date=None, query: str = "") -> Evidence:
     original = normalize_source(body).strip()
     if not original:
         raise ValueError("EMPTY_SOURCE_TEXT")
-    passage = original[:4000]
+    passage = passage_window(original, 4000, query)
     return Evidence(id=canonical_id(id), kind=kind, title=title, body=passage,
                     source_id=source_id, source_url=source_url, source_mst=source_mst,
                     effective_date=effective_date, fetched_at=datetime.now(timezone.utc),

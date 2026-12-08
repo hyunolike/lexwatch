@@ -42,6 +42,17 @@ describe("review evidence passages", () => {
     );
   });
 
+  it("opens the stored primary snapshot and shows a repeated passage only once", () => {
+    const quote = "신고서는 접수일로부터 30일 이내 제출한다.";
+    const body = "본문 ".repeat(185) + quote + " 후속 조항".repeat(20);
+    const item = { ...evidence, body, excerpt: body.slice(0, 240), passages: [] };
+    const markup = renderEvidence(item);
+    expect(markup).toContain(item.excerpt);
+    expect(markup).toMatch(/<details[\s\S]*?<summary[\s\S]*?신고서는 접수일로부터 30일 이내 제출한다[\s\S]*?<\/details>/);
+    const repeated = renderEvidence({ ...item, passages: [{ text: body, body_sha256: "a", source_sha256: "b" }] });
+    expect(repeated.split(quote)).toHaveLength(2);
+  });
+
   it("renders markup in the source as plain text", () => {
     const item = {
       ...evidence,

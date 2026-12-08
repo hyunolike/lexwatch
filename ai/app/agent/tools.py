@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.agent.prompts import TRUNC_MARK
@@ -43,12 +44,21 @@ class Tools:
     def __init__(self, api: LawApi, retriever: RetrieverProvider, group_code: str, interest_text: str, mst: str | None = None, law_id: str = ""):
         self.api, self.retriever, self.mst, self.law_id = api, retriever, mst, law_id
         self.group_code, self.interest_text = group_code, interest_text
+        self.failed_details: list[str] = []
+
+    def outcome(self, found: list[Evidence]) -> tuple[list[str], str]:
+        ids = [item.id for item in found]
+        summary = f"{len(ids)}건 확보" if ids or self.failed_details else "결과 없음"
+        if self.failed_details:
+            summary += ", 상세 조회 실패: " + ", ".join(self.failed_details)
+        return [*ids, *self.failed_details], summary
 
     def _mst_for(self, law_id: str) -> str | None:
         return self.mst if self.mst and law_id == self.law_id else None
 
     async def run(self, name: str, args: dict[str, Any]) -> list[Evidence]:
         """Any exception becomes a tool-error result in the loop."""
+        self.failed_details.clear()
         if not isinstance(args, dict):
             raise ValueError("도구 인자는 객체여야 합니다")
         if name == "get_article":
@@ -105,11 +115,17 @@ class Tools:
         out = []
         for i in order[:2]:
             r = rows[i]
+            prefix = "prec" if kind == "precedent" else "sub"
+            if not re.fullmatch(r"[0-9]{1,32}", r["id"]):
+                self.failed_details.append(f"{prefix}:invalid-id")
+                continue
+            evidence_id = f"{prefix}:{r['id']}"
             try:
                 detail = await (self.api.precedent(r["id"]) if kind == "precedent" else self.api.administrative_rule(r["id"]))
             except LawApiError:
-                continue  # A found title is not a substitute for failed original text.
-            out.append(original_evidence(id=f"{'prec' if kind == 'precedent' else 'sub'}:{r['id']}", kind=kind,
+                self.failed_details.append(evidence_id)
+                continue
+            out.append(original_evidence(id=evidence_id, kind=kind, query=query,
                                          title=detail["title"], body=detail["body"], source_id=r["id"],
                                          source_url=detail["source_url"], effective_date=detail.get("effective_date")))
         return out

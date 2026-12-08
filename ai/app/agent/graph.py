@@ -9,11 +9,12 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent import loop
 from app.agent.budget import BudgetExhausted
-from app.agent.evidence import canonical_id
+from app.agent.context import render_sources
+from app.agent.evidence import TOOL_CONTEXT_LIMIT, canonical_id
 from app.agent.hooks import observe_attempts
 from app.agent.models import AnalysisInfo
 from app.agent.privacy import unsafe_data
-from app.agent.prompts import ANALYZE_SYSTEM
+from app.agent.prompts import ANALYZE_SYSTEM, TRUNC_MARK
 from app.agent.tools import TOOL_SCHEMAS, Tools
 from app.agent.validation import evidence_index, validate_citations, verify_memo
 from app.errors import AnalysisError
@@ -65,12 +66,16 @@ def build_graph(req, llm, budget, deadline, saver):
 
     tools.api.before_request = reserve_http
 
+    def context(state):
+        records = "\n".join(f"{call['tool']} — {call['result_summary']}" for call in state["calls"])
+        history = "\n도구 실행 기록:\n" + (records[:1000] + TRUNC_MARK if len(records) > 1000 else records) if records else ""
+        block, visible = render_sources(list(sources(req, state).values()), req.law,
+                                        TOOL_CONTEXT_LIMIT - len(history), query=req.interest_text)
+        return block + history, visible
+
     def prompt(state):
-        current = req.model_copy(update={"evidence": list(sources(req, state).values())})
-        text = loop._user_prompt(current)
-        if state["calls"]:
-            text += "\n도구 실행 기록:\n" + json.dumps(state["calls"], ensure_ascii=False)
-        return [{"role": "system", "content": ANALYZE_SYSTEM}, {"role": "user", "content": text}]
+        block, _ = context(state)
+        return [{"role": "system", "content": ANALYZE_SYSTEM}, {"role": "user", "content": loop._user_prompt(req, block)}]
 
     def candidate(resp):
         try:
@@ -109,14 +114,14 @@ def build_graph(req, llm, budget, deadline, saver):
         await budget.reserve("tools")
         try:
             found = await tools.run(command["tool"], command["args"])
-            summary = f"{len(found)}건 확보" if found else "결과 없음"
+            ids, summary = tools.outcome(found)
         except (LawApiError, ValueError, RetrieverError) as error:
-            found = []
+            found, ids = [], []
             summary = f"오류: {type(error).__name__}"
         records = [
             *state["calls"],
             dict(
-                **command, seq=len(state["calls"]) + 1, result_summary=summary, evidence_ids=[e.id for e in found]
+                **command, seq=len(state["calls"]) + 1, result_summary=summary, evidence_ids=ids
             ),
         ]
         acquired = [*state["acquired"], *(e.model_dump(mode="json") for e in found)]
@@ -131,7 +136,8 @@ def build_graph(req, llm, budget, deadline, saver):
         if not memo:
             return hold("INSUFFICIENT_EVIDENCE", state["questions"])
         known = sources(req, state)
-        errors = validate_citations(memo, known.values(), law=req.law)
+        _, visible = context(state)
+        errors = validate_citations(memo, (known[k] for k in visible), law=req.law)
         if not loop.is_korean(" ".join([m.sentence for m in memo] + state["questions"])):
             errors.append(loop.KOREAN_FIX)
         if errors:

@@ -37,6 +37,9 @@ export function EvidencePanel({
   const rest = uncitedOldNew(allCited, evidence, oldNew);
   const href = safeHttpUrl(ev?.sourceUrl);
 
+  const snapshot = [...new Set([ev?.body, ...(ev?.passages ?? []).map(p => p.text)])]
+    .filter((text): text is string => Boolean(text) && text !== ev?.excerpt);
+
   return (
     <section aria-labelledby="evidence-panel" className="space-y-4">
       <div className="space-y-2">
@@ -71,15 +74,15 @@ export function EvidencePanel({
               ) : (
                 <p className="text-ui text-ink-subtle">근거 앞부분을 받지 못했어요.</p>
               )}
-              {ev.passages && ev.passages.length > 0 && (
+              {snapshot.length > 0 && (
                 <details key={ev.id}>
                   <summary className="w-fit cursor-pointer rounded-sm text-label font-medium text-ink-muted">
                     추가 원문 보기
                   </summary>
                   <div className="mt-2 space-y-2">
-                    {ev.passages.map((passage) => (
-                      <p key={passage.body_sha256} className="text-reading whitespace-pre-wrap wrap-anywhere text-ink-muted">
-                        {passage.text}
+                    {snapshot.map((text) => (
+                      <p key={text} className="text-reading whitespace-pre-wrap wrap-anywhere text-ink-muted">
+                        {text}
                       </p>
                     ))}
                   </div>

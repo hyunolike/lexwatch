@@ -44,3 +44,24 @@ def test_old_new_parses_object_entries_and_groups_paragraphs():
 def test_old_new_absent_raises():
     with pytest.raises(LawApiError):
         asyncio.run(api().old_new("002065", "291383"))
+
+
+async def test_pinned_tool_article_matches_shared_fetch_recording():
+    import json
+    from app.agent.tools import Tools
+    from app.rag.lexical import LexicalRetrieverProvider
+
+    tools = Tools(api(), LexicalRetrieverProvider(), "", "", "291875", "004750")
+    golden = json.loads((REC.parent.parent / "retrieval/provenance_golden.json").read_text())
+    for item in golden["recorded_articles"]:
+        evidence, = await tools.run("get_article", {"law_id": item["law_id"], "article_no": item["article"]})
+        assert evidence.model_dump(mode="json", exclude={"fetched_at"}, exclude_none=True) == item["refetch"]
+        assert evidence.source_mst == item["mst"]
+        assert evidence.source_sha256 == evidence.body_sha256 == item["sha256"]
+
+
+async def test_article_text_leaf_recurses_into_content_objects_and_nested_arrays():
+    data = {"법령": {"조문": {"조문단위": {"조문번호": "1",
+            "조문내용": [" 첫째 ", [{"content": ["둘째", "셋째"]}, {"no": "metadata"}]]}}}}
+    law = LawApi(httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=data))), oc="test")
+    assert (await law.law_articles("1"))["1"]["body"] == "첫째 둘째 셋째"

@@ -39,8 +39,10 @@ def _as_list(v: Any) -> list[Any]:
 
 def _text(v: Any) -> str:
     if isinstance(v, list):
-        return " ".join(_text(x) for x in v if x)
-    return str(v).strip() if v else ""
+        return " ".join(filter(None, (_text(x) for x in v)))
+    if isinstance(v, dict):
+        return _text(v.get("content"))
+    return v.strip() if isinstance(v, str) else ""
 
 
 def _flatten(unit: dict[str, Any]) -> str:
@@ -201,7 +203,7 @@ class LawApi:
     async def administrative_rule(self, id: str) -> dict[str, str]:
         data = await self._get("lawService.do", {"target": "admrul", "ID": id})
         detail = data.get("AdmRulService") or data.get("행정규칙") or {}
-        body = _detail_text(detail, {"조문내용", "부칙내용", "부칙"})
+        body = _detail_text(detail, {"조문내용", "항내용", "호내용", "목내용", "부칙내용"})
         if not body.strip():
             raise LawApiError("행정규칙 본문 없음")
         effective = str(detail.get("시행일자", ""))
@@ -250,8 +252,12 @@ def _detail_text(value, keys: set[str]) -> str:
             for item in node:
                 flatten(item)
         elif isinstance(node, dict):
-            for item in node.values():
-                flatten(item)
+            # A container (especially 부칙) also carries dates and serial numbers.
+            for key, child in node.items():
+                if key == "content" or key in keys:
+                    flatten(child)
+                else:
+                    walk(child)
 
     def walk(node):
         if isinstance(node, dict):

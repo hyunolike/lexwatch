@@ -217,3 +217,76 @@ def test_storage_gate_rejects_structured_provider_credentials_and_non_json(unexp
 
     with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
         require_public(unexpected)
+
+
+@pytest.mark.parametrize("runtime", ["graph", "legacy"])
+@pytest.mark.parametrize("denied, hits", [([], []), (["8"], ["7", "8"]), (["7", "8"], ["7", "8"])])
+async def test_detail_outcomes_survive_analysis_trace(monkeypatch, runtime, denied, hits):
+    import httpx
+    from app.agent import loop
+    from app.lawapi import LawApi
+
+    def handler(request):
+        if request.url.path.endswith("lawSearch.do"):
+            return httpx.Response(200, json={"PrecSearch": {"prec": [{"판례일련번호": i, "사건명": "근로시간"} for i in hits]}})
+        if request.url.params["ID"] in denied:
+            return httpx.Response(403, text="synthetic-private-upstream")
+        return httpx.Response(200, json={"PrecService": {"판례내용": "예외를 확인한다."}})
+    monkeypatch.setattr(loop, "get_law_api", lambda: LawApi(httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test"))
+    llm = Scripted(tc("search_precedent", query="근로시간"), {"memo": [], "open_questions": ["보류"]})
+    response = (await invoke(req([article()]), llm))[0] if runtime == "graph" else await analyze(req([article()]), llm)
+    call, = response.tool_calls
+    assert set(call.evidence_ids) == {f"prec:{i}" for i in hits}
+    assert {e.id for e in response.new_evidence} == {f"prec:{i}" for i in set(hits) - set(denied)}
+    for i in denied:
+        assert f"prec:{i}" in call.result_summary and "상세 조회 실패" in call.result_summary
+    assert "synthetic-private-upstream" not in response.model_dump_json()
+
+
+@pytest.mark.parametrize("runtime", ["legacy", "graph", "chat"])
+async def test_model_receives_bounded_recorded_comparison_and_cannot_cite_an_unseen_id(monkeypatch, runtime):
+    import httpx
+    import json
+    from app.agent import loop
+    import app.review_chat as chat
+    from app.lawapi import LawApi
+    from tests.test_agent import FIX, LAW
+    from tests.test_review_chat import Recording
+
+    recording = FIX / "recorded/current/oldnew_000412.json"
+    def api():
+        return LawApi(httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda _: httpx.Response(200, text=recording.read_text()))), oc="test")
+    monkeypatch.setattr(loop, "get_law_api", api)
+    monkeypatch.setattr(chat, "get_law_api", api)
+    articles = await api().old_new("000412", "pinned")
+    assert len(articles) == 47
+    last = list(articles)[-1]
+    cite = f"oldnew:000412:제{last}조"
+    law = {**LAW, "law_id": "000412", "mst": "pinned"}
+    call = tc("compare_old_new", law_id="000412")
+    if runtime == "chat":
+        answer = {"answer":"이 조항의 개정 내용이에요.", "citations":[cite]}
+        llm = Recording(call, answer, answer)
+        result = await chat.review_chat(chat.ReviewChatRequest(run_id="r", question="이 개정안의 조문은?", evidence=[], law=law), llm)
+        tool_block = next(m["content"] for m in llm.sent if m["role"] == "tool")
+        assert len(tool_block) <= 8000 and "생략" in tool_block
+        assert result.refused
+    else:
+        final_answer = final([cite])
+        llm = Scripted(call, final_answer, final_answer, {"checks":[]})
+        request = req().model_copy(update={"law":loop.LawSummary.model_validate(law)})
+        if runtime == "legacy":
+            result = await analyze(request, llm)
+            tool_block = next(m["content"] for m in llm.last_messages if m["role"] == "tool")
+        else:
+            class Capture(Scripted):
+                async def chat(self, messages, **kwargs):
+                    if self.calls == 1:
+                        self.decision = messages[-1]["content"]
+                    return await super().chat(messages, **kwargs)
+            llm = Capture(*llm.items)
+            result = (await invoke(request,llm))[0]
+            tool_block = llm.decision.split("현재 확보한 근거:\n")[-1]
+        assert len(tool_block) <= 8000 and "생략" in tool_block
+        assert result.status == "insufficient_evidence" and len(result.new_evidence) == 47
