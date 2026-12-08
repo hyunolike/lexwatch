@@ -8,7 +8,7 @@
 | [review-workflow.mmd](review-workflow.mmd) | [SVG](review-workflow.svg) | [.NET 업무 단계](../../backend/src/LexWatch.Api/Workflow/Steps/), [검토와 승인 API](../../backend/src/LexWatch.Api/Reviews/ReviewEndpoints.cs) |
 | [analysis-runtime.mmd](analysis-runtime.mmd) | [SVG](analysis-runtime.svg) | [legacy 분기](../../ai/app/agent/loop.py), [그래프 노드](../../ai/app/agent/graph.py), [.NET 고정 입력과 저장](../../backend/src/LexWatch.Api/Workflow/Steps/AnalyzeStep.cs) |
 
-점선은 그림의 레이블에 적힌 별도 조건이 있는 연결이다. 체크포인트 저장소는 선택형이며 2026-12-08 운영에서는 활성화하지 않았다. 검토 채팅에는 분석 체크포인터를 사용하지 않는다.
+점선은 그림의 레이블에 적힌 별도 조건이 있는 연결이다. 2026-12-08 운영은 LangGraph와 체크포인트 저장소를 사용하도록 전환했다. 코드 기본값인 legacy는 롤백 경로로 유지한다. 검토 채팅에는 분석 체크포인터를 사용하지 않는다. [운영 전환 검증](../features/agent-reliability/reviews/2026-12-08-production-activation.md)
 
 ## 다시 그리기
 
