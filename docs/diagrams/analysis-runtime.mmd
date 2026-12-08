@@ -17,7 +17,7 @@ flowchart TB
 
   mode -->|langgraph · 저장소 필요| decide
   storage[("PostgreSQL\n완료 노드 체크포인트\n누적 예산 · 실행 잠금")]
-  runtimeGraph -.->|완료 상태 저장| storage
+  runtimeGraph -.-> storage
   legacy --> result["분석 응답\nok 또는 insufficient_evidence"]
   verify -->|검증 통과 / 보류 사유 확정| result
   result --> owned[".NET 소유권과 기존 근거 재확인\n근거 · 초안 또는 보류 기록 저장"]
