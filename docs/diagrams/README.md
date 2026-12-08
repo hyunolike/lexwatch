@@ -1,10 +1,17 @@
 # 시스템 구조도와 흐름도
 
-[최신 README](../../README.md)에 쓰는 그림의 편집 원본이다. 제품 코드와 배포 설정을 읽고 Mermaid로 직접 작성했다. 이미지 생성 모델로 그린 기존 `docs/images/*.webp` 구조도는 보관 README에서만 사용한다.
+[최신 README](../../README.md)의 3D 그림과 세부 흐름을 확인할 Mermaid 원본을 모았다. 3D 그림은 같은 부엉이와 색감을 사용해 내장 `image_gen` 도구로 새로 제작했다. Mermaid 원본은 제품 코드와 배포 설정을 읽고 직접 작성했으며, 상세 분기와 연결을 확인하거나 수정할 때 사용한다.
 
-채용담당자와 실무진이 복구 방식의 차이를 먼저 파악할 수 있도록 [3D 개요 그림](../images/langgraph-before-after-3d.png)을 함께 제공한다. 내장 `image_gen` 도구로 제작했으며, [생성 프롬프트와 로고 출처](langgraph-before-after-3d-prompt.md)를 보관한다. 아래 Mermaid 흐름도에서 구현의 분기와 책임을 자세히 확인할 수 있다.
+| 3D 그림 | 제작 프롬프트 | 세부 흐름 |
+|---|---|---|
+| [시스템 구조](../images/system-architecture-3d.png) | [제작 기록](3d-illustrations.md#시스템-구조) | [SVG](system-architecture.svg) |
+| [수집에서 승인까지](../images/review-workflow-3d.png) | [제작 기록](3d-illustrations.md#수집에서-승인까지) | [SVG](review-workflow.svg) |
+| [분석 에이전트 실행 구조](../images/analysis-runtime-3d.png) | [제작 기록](3d-illustrations.md#분석-에이전트-실행-구조) | [SVG](analysis-runtime.svg) |
+| [LangGraph 전후 비교](../images/langgraph-before-after-3d.png) | [프롬프트와 로고 출처](langgraph-before-after-3d-prompt.md) | [SVG](langgraph-before-after.svg) |
 
-| 원본 | README에 표시하는 그림 | 확인할 코드 |
+3D 그림은 주요 역할과 흐름을 요약한다. 업무 흐름 그림의 파트너 승인은 추가 검토 대상일 때만 필요하다. 분석 재개 위치는 저장된 상태에 따라 결정되며, 외부 호출 직후 체크포인트 저장 전에 중단되면 해당 호출이 반복될 수 있다.
+
+| 편집 원본 | 상세 SVG | 확인할 코드 |
 |---|---|---|
 | [system-architecture.mmd](system-architecture.mmd) | [SVG](system-architecture.svg) | [Compose](../../docker-compose.yml), [배포 설정](../../render.yaml), [워크플로](../../.github/workflows/ci.yml) |
 | [review-workflow.mmd](review-workflow.mmd) | [SVG](review-workflow.svg) | [.NET 업무 단계](../../backend/src/LexWatch.Api/Workflow/Steps/), [검토와 승인 API](../../backend/src/LexWatch.Api/Reviews/ReviewEndpoints.cs) |

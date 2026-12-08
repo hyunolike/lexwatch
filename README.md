@@ -64,7 +64,7 @@ AI가 초안을 만드는 것 외에도, 사람이 결과를 확인하고 시스
 <details>
 <summary>전체 업무 흐름도 보기</summary>
 
-![법령 수집, 그룹별 분석, 근거 부족 보류, 자동 검사와 사람 승인의 흐름](docs/diagrams/review-workflow.svg)
+![법령 수집과 분류, 초안과 자동 검사, 사람 검토, 최종 승인 후 데모 알림을 연결한 3D 흐름도. 근거 부족과 반려는 별도 경로로 남긴다.](docs/images/review-workflow-3d.png)
 
 [Mermaid 편집 원본](docs/diagrams/review-workflow.mmd)
 
@@ -72,7 +72,7 @@ AI가 초안을 만드는 것 외에도, 사람이 결과를 확인하고 시스
 
 ## 시스템 구조
 
-![Next.js 검토 화면, .NET 업무 API, Python AI 서비스와 PostgreSQL 저장소의 역할과 연결](docs/diagrams/system-architecture.svg)
+![브라우저가 Next.js 화면과 .NET API를 각각 호출하고, Render의 .NET과 Python 서비스가 같은 PostgreSQL 안의 업무 데이터와 분석 상태를 나눠 사용하는 3D 구조도](docs/images/system-architecture-3d.png)
 
 | 구성 | 맡은 일 | 기술과 배포 위치 |
 |---|---|---|
@@ -122,19 +122,17 @@ AI가 초안을 만드는 것 외에도, 사람이 결과를 확인하고 시스
 원문 확보와 인용 검증, 입력 고정, 누적 예산과 오래된 응답의 저장 차단은 함께 구현한 기능입니다. **LangGraph 자체의 도입 효과는 완료 노드 재사용과 중단 후 복구입니다.** 법률 정확도 향상은 별도 평가가 필요합니다.
 
 <details>
-<summary>실무진용: 분석 노드, 복구 조건과 운영 구성</summary>
+<summary>분석 노드, 복구 조건과 운영 구성</summary>
 
 분석은 `decide → tool → decide`로 근거를 모은 뒤 `verify`와 필요한 경우 한 번의 `repair`를 거칩니다. 분석 내부에서도 인용과 실제 원문 구절을 확인하고, 보완 뒤에도 근거가 부족하면 초안 작성을 보류합니다. 이는 초안 작성 후 수행하는 크리틱 3단과 구분됩니다.
 
 .NET의 같은 업무 단계(`StepRun`) 자동 재시도는 같은 분석 ID를 사용합니다. 관리자가 새 업무 단계를 만들어 재실행하면 새 분석입니다. 그래프 버전이나 입력이 다르면 이전 완료 노드를 재사용하지 않습니다. DB 세션 잠금으로 같은 분석의 동시 실행을 제어하고, 저장 전에 현재 실행의 소유권을 확인합니다.
 
-![고정된 업무 입력, legacy와 LangGraph 분기, 노드 실행과 결과 저장의 흐름](docs/diagrams/analysis-runtime.svg)
+![.NET이 분석 ID와 입력을 고정하고 LangGraph가 판단, 읽기 전용 조회, 검증과 제한된 보완을 수행하는 3D 흐름도. 완료 노드는 PostgreSQL에 저장하고 결과는 .NET이 소유권을 확인한 뒤 저장한다.](docs/images/analysis-runtime-3d.png)
 
 [분석 구조 Mermaid 원본](docs/diagrams/analysis-runtime.mmd)
 
-![검증 중 중단된 분석을 기존 방식과 LangGraph가 각각 복구하는 상세 비교](docs/diagrams/langgraph-before-after.svg)
-
-[복구 비교 Mermaid 원본](docs/diagrams/langgraph-before-after.mmd)
+[상세 복구 비교](docs/diagrams/langgraph-before-after.svg) · [Mermaid 편집 원본](docs/diagrams/langgraph-before-after.mmd)
 
 운영 AI는 `AGENT_RUNTIME=langgraph`로 전환했습니다. 코드와 로컬 Compose의 기본값인 `legacy`는 기존 실행 방식으로 복귀할 때 사용합니다. 체크포인트는 전용 DSN과 역할 권한으로 접근하며, 7일이 지난 분석은 예약 작업으로 정리합니다. 시작과 health 검사에서는 테이블을 만들지 않습니다. [활성화와 롤백 런북](docs/deploy.md#영향-분석-체크포인트-운영)
 
@@ -208,10 +206,10 @@ PR마다 .NET, Python, 웹, API 계약, Docker 빌드의 다섯 검사를 실행
 | 검토 화면과 접근성 설계 | [디자인 시스템 v2](docs/features/design-system-v2/design.md), [디자인 조사](docs/features/design-system-v2/research.md) |
 | 운영 설정과 복구 | [배포 런북](docs/deploy.md), [운영 전환 검증](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md) |
 | 변경 과정과 이전 설명 | [개발 및 배포 이력](docs/history/README.md), [이번 개편 전 README](docs/history/README-before-audience-refresh-2026-12-09.md), [초기 README 보관본](docs/history/README-before-refresh-2026-12-08.md) |
-| 그림의 편집 원본과 출처 | [Mermaid 구조도와 흐름도](docs/diagrams/README.md), [3D 이미지 생성 프롬프트](docs/diagrams/langgraph-before-after-3d-prompt.md) |
+| 그림의 편집 원본과 출처 | [그림과 Mermaid 원본 목록](docs/diagrams/README.md), [구조와 흐름 그림 제작 기록](docs/diagrams/3d-illustrations.md), [전후 비교 제작 기록](docs/diagrams/langgraph-before-after-3d-prompt.md) |
 
 코드는 `backend/`(업무 API와 워커), `ai/`(분석과 모델 연결), `web/`(검토 화면)로 나뉩니다. `eval/`에는 평가 사례와 결과, `fixtures/`에는 재현 데이터, `docs/`에는 명세와 검증 기록을 보관합니다.
 
-배너와 스크린샷은 기존 자산입니다. LangGraph 3D 비교 그림은 기존 부엉이와 공식 로고를 참고해 내장 이미지 생성 도구로 제작했습니다. 상세 구조도와 흐름도 네 개는 Mermaid로 직접 작성했습니다.
+시스템 구조, 업무 흐름, 분석 실행과 LangGraph 전후 비교는 같은 부엉이와 기술 로고를 사용해 3D 그림으로 제작했습니다. 내장 이미지 생성 도구의 프롬프트와 세부 흐름을 확인할 Mermaid 원본을 함께 보관합니다. 배너와 실제 화면 스크린샷은 기존 자산입니다.
 
 만든 사람: [hyunolike](https://github.com/hyunolike)
