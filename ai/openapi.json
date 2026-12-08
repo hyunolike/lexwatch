@@ -815,6 +815,14 @@
             "type": "array",
             "title": "Evidence"
           },
+          "law": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LawSummary"
+              }
+            ],
+            "nullable": true
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/ChatTurn"

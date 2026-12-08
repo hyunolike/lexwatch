@@ -147,11 +147,12 @@ async def test_tool_error_is_recorded_and_loop_continues(monkeypatch):
     assert r.status == "ok"
 
 
-async def test_citations_outside_evidence_get_one_correction_then_pass_through():
+async def test_citations_outside_evidence_get_one_correction_then_hold():
     llm = Scripted(tc("get_article", law_id="001872", article_no="50"), final(["law:999:1"]), final(["law:999:1"]))
     r = await analyze(req(), llm)
     assert llm.calls == 3
-    assert r.memo[0].citations == ["law:999:1"]  # returned as-is for the .NET critic
+    assert r.status == "insufficient_evidence" and r.memo == []
+    assert r.open_questions and r.new_evidence[0].id == "law:001872:제50조"
 
 
 async def test_citations_corrected_on_retry():
@@ -166,6 +167,59 @@ async def test_request_evidence_counts_and_is_not_new():
     r = await analyze(req([ev]), llm)
     assert r.status == "ok" and r.new_evidence == []
     assert "이하 생략" in json.dumps(llm.last_messages, ensure_ascii=False)
+
+
+async def test_analysis_rejects_a_cited_article_from_another_version():
+    ev = Evidence(
+        id="law:001872:제50조", kind="law", title="근로시간", body="1주 간의 근로시간은 40시간이다.",
+        source_mst="999999", content_level="source_text",
+    )
+    candidate = final([ev.id])
+    r = await analyze(req([ev]), Scripted(candidate, candidate))
+    assert r.status == "insufficient_evidence" and r.memo == []
+    assert any("버전" in reason for reason in r.open_questions)
+
+
+async def test_analysis_holds_when_a_tool_fetch_conflicts_with_existing_version():
+    ev = Evidence(
+        id="law:001872:50", kind="law", title="근로시간", body="이전 버전의 원문이다.",
+        source_mst="999999", content_level="source_text",
+    )
+    llm = Scripted(tc("get_article", law_id="001872", article_no="50"), final(["law:001872:제50조"]))
+    r = await analyze(req([ev]), llm)
+    assert r.status == "insufficient_evidence" and r.memo == [] and r.new_evidence == []
+    assert any("EVIDENCE_CONFLICT" in reason for reason in r.open_questions)
+
+
+@pytest.mark.parametrize("observed_versions", [("999999",), ("100001", "999999")])
+async def test_legacy_article_cannot_hide_a_tool_version_conflict(monkeypatch, observed_versions):
+    versions = iter(observed_versions)
+
+    async def run(_, name, args):
+        return [Evidence(
+            id="law:001872:제50조", kind="law", title="근로시간", body="근로시간은 40시간이다.",
+            source_mst=next(versions), content_level="source_text",
+        )]
+
+    monkeypatch.setattr(loop.Tools, "run", run)
+    legacy = Evidence(id="law:001872:50", kind="law", title="근로시간", body="예전 수집 본문이다.")
+    tool = tc("get_article", law_id="001872", article_no="50")
+    llm = Scripted(*[tool for _ in observed_versions], final(["law:001872:50"]))
+    r = await analyze(req([legacy]), llm)
+    assert r.status == "insufficient_evidence" and r.memo == []
+    assert r.open_questions == ["EVIDENCE_CONFLICT"]
+
+
+async def test_keyless_extract_preserves_legacy_ids_and_skips_non_sources():
+    evs = [
+        Evidence(id="group:labor", kind="group_interest", title="관심사", body="관심 분야"),
+        Evidence(id="prec:1", kind="precedent", title="판례명", body="판례명과 사건 번호", content_level="discovery"),
+        Evidence(id="law:001872:50", kind="law", title="근로시간", body="근로시간은 40시간이다."),
+    ]
+    from app.providers.llm.mock import MockLLMProvider
+
+    r = await analyze(req(evs), MockLLMProvider())
+    assert [m.citations for m in r.memo] == [["law:001872:50"]]
 
 
 async def test_rate_limited_propagates():
@@ -221,10 +275,11 @@ async def test_old_new_via_agent_succeeds_with_mst_in_request():
 async def test_agent_falls_back_to_id_without_mst():
     request = AnalyzeRequest(run_id="r", group_code="g", interest_text="x", law={**LAW, "mst": None}, evidence=[])
     llm = Scripted(tc("compare_old_new", law_id="001872"), tc("get_article", law_id="001872", article_no="50"),
-                   final(["law:001872:제50조"]))
+                   final(["law:001872:제50조"]), final(["law:001872:제50조"]))
     r = await analyze(request, llm)
     assert r.tool_calls[0].result_summary.startswith("오류:")
     assert r.tool_calls[1].evidence_ids == ["law:001872:제50조"]
+    assert r.status == "insufficient_evidence" and not r.memo
 
 
 async def test_slow_tool_hits_deadline(monkeypatch):

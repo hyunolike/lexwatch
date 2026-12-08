@@ -1451,6 +1451,9 @@ namespace LexWatch.Api.Ai
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.ICollection<Evidence> Evidence { get; set; } = new System.Collections.ObjectModel.Collection<Evidence>();
 
+        [System.Text.Json.Serialization.JsonPropertyName("law")]
+        public LawSummary? Law { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("history")]
         [System.ComponentModel.DataAnnotations.MaxLength(6)]
         public System.Collections.Generic.ICollection<ChatTurn> History { get; set; } = default!;

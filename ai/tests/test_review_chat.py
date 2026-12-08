@@ -1,10 +1,11 @@
 import json
 
+import httpx
 import pytest
 
 import app.review_chat as rc
 from app.guardrails import REFUSAL, check_input
-from app.providers.llm.base import LLMProvider, LLMResponse
+from app.providers.llm.base import LLMProvider, LLMResponse, ToolCall
 from app.providers.llm.mock import MockLLMProvider
 from app.review_chat import ReviewChatRequest, review_chat
 from app.schemas import Evidence, ProviderInfo
@@ -21,11 +22,16 @@ class Scripted(LLMProvider):
     def __init__(self, *items):
         self.items = list(items)
         self.calls = 0
+        self.deadlines = []
 
     async def chat(self, messages, tools=None, response_format=None, deadline=None):
         self.calls += 1
-        self.last = messages
-        return LLMResponse(content=json.dumps(self.items.pop(0), ensure_ascii=False), provider=self.info)
+        self.deadlines.append(deadline)
+        self.last = list(messages)
+        item = self.items.pop(0)
+        if isinstance(item, ToolCall):
+            return LLMResponse(content=None, provider=self.info, tool_calls=[item])
+        return LLMResponse(content=json.dumps(item, ensure_ascii=False), provider=self.info)
 
 
 def req(q, history=()):
@@ -40,16 +46,28 @@ async def test_off_topic_question_is_refused():
     assert llm.calls == 0  # rails run before any model call
 
 
-async def test_answer_cites_only_given_evidence():
-    llm = Scripted({"answer": "해고 제한이 강화돼요.", "citations": ["law:L1:23", "fake:9", "oldnew:L1:23"]})
+async def test_mixed_citations_require_a_whole_answer_correction():
+    llm = Scripted(
+        {"answer": "해고는 전부 금지돼요.", "citations": ["law:L1:23", "fake:9"]},
+        {"answer": "정당한 이유 없는 해고를 금지해요.", "citations": ["law:L1:23"]},
+    )
     r = await review_chat(req("제23조 개정으로 해고 규정이 어떻게 바뀌었나요?"), llm=llm)
-    assert r.refused is False
-    assert r.citations == ["law:L1:23", "oldnew:L1:23"]
-    assert r.provider.kind == "nvidia"
+    assert not r.refused and r.answer == "정당한 이유 없는 해고를 금지해요."
+    assert r.citations == ["law:L1:23"] and r.provider.kind == "nvidia"
+    assert llm.calls == 2 and llm.deadlines[0] == llm.deadlines[1]
+
+
+async def test_mixed_citations_that_persist_cause_refusal():
+    invalid = {"answer": "해고는 전부 금지돼요.", "citations": ["law:L1:23", "fake:9"]}
+    llm = Scripted(invalid, invalid)
+    r = await review_chat(req("제23조 해고 규정은 무엇인가요?"), llm=llm)
+    assert r.refused and r.citations == [] and r.answer == REFUSAL
+    assert llm.calls == 2
 
 
 async def test_answer_without_valid_citation_is_refused():
-    llm = Scripted({"answer": "근거 없는 말", "citations": ["fake:9"]})
+    invalid = {"answer": "근거 없는 말", "citations": ["fake:9"]}
+    llm = Scripted(invalid, invalid)
     r = await review_chat(req("제23조 해고 규정은 무엇인가요?"), llm=llm)
     assert r.refused is True and r.answer == REFUSAL
 
@@ -109,22 +127,52 @@ async def test_keyless_comes_before_rails():
     assert r.refused and "NVIDIA" in r.answer and r.provider.kind == "fallback"
 
 
-async def test_tool_evidence_citable_only_for_same_law(monkeypatch):
+@pytest.mark.parametrize("law", [None, "100001"])
+async def test_chat_passes_pinned_mst_to_article_tool_and_accepts_legacy_clients(monkeypatch, law):
     import tests.test_agent as ta
+    from app.lawapi import LawApi
 
-    monkeypatch.setattr(rc, "get_law_api", lambda: ta.law_api())
+    seen = []
 
-    class Tooling(Scripted):
-        async def chat(self, messages, tools=None, response_format=None, deadline=None):
-            if self.calls == 0:
-                self.calls += 1
-                return LLMResponse(content=None, provider=self.info, tool_calls=[ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"})])
-            return await super().chat(messages, tools, response_format, deadline)
+    def handler(request):
+        seen.append((request.url.params.get("MST"), request.url.params.get("ID")))
+        return httpx.Response(200, text=(ta.FIX / "law_001872.json").read_text())
+
+    monkeypatch.setattr(rc, "get_law_api", lambda: LawApi(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test-oc"))
 
     ev = [Evidence(id="law:001872:제23조", kind="law", title="근로기준법 제23조", body="해고 제한")]
-    llm = Tooling({"answer": "근로시간이에요.", "citations": ["law:001872:제50조", "law:999999:1"]})
-    r = await review_chat(ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=ev), llm=llm)
+    llm = Scripted(
+        ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"}),
+        {"answer": "1주 근로시간을 규정해요.", "citations": ["law:001872:제50조"]},
+    )
+    request = ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=ev, law=ta.LAW if law else None)
+    r = await review_chat(request, llm=llm)
     assert r.citations == ["law:001872:제50조"] and not r.refused
+    assert seen == [(law, None if law else "001872")]
+
+
+async def test_chat_refuses_citation_to_a_tool_result_from_an_unrelated_law(monkeypatch):
+    from tests.test_agent import law_api
+
+    monkeypatch.setattr(rc, "get_law_api", law_api)
+    candidate = {"answer": "합쳐 보면 해고를 할 수 없어요.", "citations": ["law:L1:23", "law:001872:제50조"]}
+    llm = Scripted(
+        ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"}),
+        candidate, candidate,
+    )
+    r = await review_chat(req("제23조 해고 규정은?"), llm)
+    assert r.refused and r.citations == []
+
+
+async def test_chat_rejects_a_cited_article_from_another_version():
+    from tests.test_agent import LAW
+
+    ev = Evidence(id="law:001872:제50조", kind="law", title="근로시간", body="근로시간은 40시간이다.",
+                  source_mst="999999", content_level="source_text")
+    candidate = {"answer": "근로시간이에요.", "citations": [ev.id]}
+    request = ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=[ev], law=LAW)
+    r = await review_chat(request, llm=Scripted(candidate, candidate))
+    assert r.refused and r.citations == []
 
 
 async def test_rail_refusal_is_labelled_as_rule_not_model():
