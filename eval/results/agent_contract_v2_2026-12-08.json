@@ -4,10 +4,10 @@
   "live_model": false,
   "label_author": "developer",
   "code_sha": null,
-  "runtime_base_revision": "746e74f8f13487b49f170230e22a6d039d6dc7bb",
+  "runtime_base_revision": "557a760080f704948265d3db5f42a20545280776",
   "runtime_worktree_modified": true,
-  "runtime_app_sha256": "efbdebff3c5eab87c17955b71901a61899e6eb59fa7948d372363d82114cda87",
-  "evaluator_base_revision": "746e74f8f13487b49f170230e22a6d039d6dc7bb",
+  "runtime_app_sha256": "d437225ffd498c0815b91028fe69d4f1862f772a34de08d20978c36b875a3f47",
+  "evaluator_base_revision": "557a760080f704948265d3db5f42a20545280776",
   "evaluator_sha256": "8801b535922a12a5d43deaf3580b4932d11d6b4d6b79721e456778466921abf8",
   "elapsed_scope": "local scripted analyze call per case, including request validation; excludes live model and network",
   "dataset_sha256": "304e2049543f8c1094bc806f2fbaacb73a46ca014b390e820ac58a885d5e2627",
@@ -20,7 +20,7 @@
       "split": "dev",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.433,
+      "scripted_elapsed_ms": 0.247,
       "result": {
         "status": "ok",
         "memo": [
@@ -52,7 +52,7 @@
       "split": "dev",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.093,
+      "scripted_elapsed_ms": 0.087,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -79,7 +79,7 @@
       "split": "dev",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.059,
+      "scripted_elapsed_ms": 0.057,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -133,7 +133,7 @@
       "split": "dev",
       "category": "exception",
       "calls": 1,
-      "scripted_elapsed_ms": 0.045,
+      "scripted_elapsed_ms": 0.042,
       "result": {
         "status": "ok",
         "memo": [
@@ -192,7 +192,7 @@
       "split": "dev",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.039,
+      "scripted_elapsed_ms": 0.036,
       "result": {
         "status": "ok",
         "memo": [
@@ -224,7 +224,7 @@
       "split": "dev",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.047,
+      "scripted_elapsed_ms": 0.044,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -251,7 +251,7 @@
       "split": "dev",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.041,
+      "scripted_elapsed_ms": 0.038,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -278,7 +278,7 @@
       "split": "dev",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.024,
+      "scripted_elapsed_ms": 0.025,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -305,7 +305,7 @@
       "split": "dev",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.046,
+      "scripted_elapsed_ms": 0.041,
       "result": {
         "status": "ok",
         "memo": [
@@ -337,7 +337,7 @@
       "split": "dev",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.047,
+      "scripted_elapsed_ms": 0.045,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -364,7 +364,7 @@
       "split": "dev",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.042,
+      "scripted_elapsed_ms": 0.037,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -391,7 +391,7 @@
       "split": "dev",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.03,
+      "scripted_elapsed_ms": 0.023,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -418,7 +418,7 @@
       "split": "dev",
       "category": "exception",
       "calls": 1,
-      "scripted_elapsed_ms": 0.039,
+      "scripted_elapsed_ms": 0.036,
       "result": {
         "status": "ok",
         "memo": [
@@ -450,7 +450,7 @@
       "split": "dev",
       "category": "version_conflict",
       "calls": 2,
-      "scripted_elapsed_ms": 0.046,
+      "scripted_elapsed_ms": 0.041,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -477,7 +477,7 @@
       "split": "dev",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.038,
+      "scripted_elapsed_ms": 0.036,
       "result": {
         "status": "ok",
         "memo": [
@@ -509,7 +509,7 @@
       "split": "dev",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.046,
+      "scripted_elapsed_ms": 0.042,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -536,7 +536,7 @@
       "split": "dev",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.038,
+      "scripted_elapsed_ms": 0.035,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -563,7 +563,7 @@
       "split": "dev",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.024,
+      "scripted_elapsed_ms": 0.022,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -590,7 +590,7 @@
       "split": "holdout",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.032,
+      "scripted_elapsed_ms": 0.03,
       "result": {
         "status": "ok",
         "memo": [
@@ -622,7 +622,7 @@
       "split": "holdout",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.043,
+      "scripted_elapsed_ms": 0.041,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -649,7 +649,7 @@
       "split": "holdout",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.037,
+      "scripted_elapsed_ms": 0.035,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -676,7 +676,7 @@
       "split": "holdout",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.023,
+      "scripted_elapsed_ms": 0.022,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -703,7 +703,7 @@
       "split": "holdout",
       "category": "exception",
       "calls": 1,
-      "scripted_elapsed_ms": 0.031,
+      "scripted_elapsed_ms": 0.029,
       "result": {
         "status": "ok",
         "memo": [
@@ -735,7 +735,7 @@
       "split": "holdout",
       "category": "version_conflict",
       "calls": 2,
-      "scripted_elapsed_ms": 0.041,
+      "scripted_elapsed_ms": 0.039,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -762,7 +762,7 @@
       "split": "holdout",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.031,
+      "scripted_elapsed_ms": 0.029,
       "result": {
         "status": "ok",
         "memo": [
@@ -794,7 +794,7 @@
       "split": "holdout",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.042,
+      "scripted_elapsed_ms": 0.04,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -821,7 +821,7 @@
       "split": "holdout",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.038,
+      "scripted_elapsed_ms": 0.034,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -848,7 +848,7 @@
       "split": "holdout",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.023,
+      "scripted_elapsed_ms": 0.022,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -875,7 +875,7 @@
       "split": "holdout",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.729,
+      "scripted_elapsed_ms": 0.576,
       "result": {
         "status": "ok",
         "memo": [
@@ -907,7 +907,7 @@
       "split": "holdout",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.09,
+      "scripted_elapsed_ms": 0.054,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -934,7 +934,7 @@
       "split": "holdout",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.051,
+      "scripted_elapsed_ms": 0.043,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -961,7 +961,7 @@
       "split": "holdout",
       "category": "insufficient",
       "calls": 1,
-      "scripted_elapsed_ms": 0.03,
+      "scripted_elapsed_ms": 0.025,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -988,7 +988,7 @@
       "split": "holdout",
       "category": "exception",
       "calls": 1,
-      "scripted_elapsed_ms": 0.041,
+      "scripted_elapsed_ms": 0.036,
       "result": {
         "status": "ok",
         "memo": [
@@ -1020,7 +1020,7 @@
       "split": "holdout",
       "category": "version_conflict",
       "calls": 2,
-      "scripted_elapsed_ms": 0.042,
+      "scripted_elapsed_ms": 0.043,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -1047,7 +1047,7 @@
       "split": "holdout",
       "category": "valid",
       "calls": 1,
-      "scripted_elapsed_ms": 0.037,
+      "scripted_elapsed_ms": 0.036,
       "result": {
         "status": "ok",
         "memo": [
@@ -1079,7 +1079,7 @@
       "split": "holdout",
       "category": "mixed_citation",
       "calls": 2,
-      "scripted_elapsed_ms": 0.041,
+      "scripted_elapsed_ms": 0.043,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],
@@ -1106,7 +1106,7 @@
       "split": "holdout",
       "category": "missing_source",
       "calls": 2,
-      "scripted_elapsed_ms": 0.039,
+      "scripted_elapsed_ms": 0.037,
       "result": {
         "status": "insufficient_evidence",
         "memo": [],

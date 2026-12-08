@@ -302,3 +302,31 @@ async def test_chat_window_uses_the_cited_draft_line_to_locate_late_source_text(
     assert not (await review_chat(request, llm)).refused
     block = llm.sent[0]["content"].split("근거 목록:\n")[-1].split("검토 중인 초안")[0]
     assert quote in block
+
+
+@pytest.mark.parametrize("reverse_draft", [False, True])
+async def test_chat_prefers_current_question_when_two_draft_lines_cite_the_same_source(reverse_draft):
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+
+    general = "일반 신고는 서면으로 한다."
+    special = "육아휴직 신고에는 특별기한을 둔다."
+    deadline = "특별기한은 접수일부터 73일이다."
+    introduction = general + " 일반적인 신청 절차를 정한다."
+    text = introduction.ljust(1547, "나") + special + " " + deadline
+    passage = EvidencePassage(text=text, body_sha256=source_digest(text), source_sha256="a" * 64)
+    source = Evidence(id="prec:1", kind="precedent", title="신고 절차", body="가" * 2900,
+                      content_level="source_text", passages=[passage])
+    draft = [rc.DraftLine(sentence=sentence, citations=[source.id]) for sentence in (general, special)]
+    if reverse_draft:
+        draft.reverse()
+    request = ReviewChatRequest(run_id="r", question="개정안의 육아휴직 신고 특별기한은 며칠인가요?",
+                                draft=draft, evidence=[source])
+    llm = Recording({"answer": "육아휴직 신고의 특별기한은 접수일부터 73일이에요.", "citations": [source.id]})
+    response = await review_chat(request, llm)
+    assert not response.refused and response.citations == [source.id]
+    source_block = llm.sent[0]["content"].split("근거 목록:\n")[-1].split("\n\n검토 중인 초안")[0]
+    item_text = source_block.split("\n", 1)[1]
+    assert special + " " + deadline in item_text
+    assert general in item_text
+    assert len(item_text) <= rc.EVIDENCE_ITEM_LIMIT

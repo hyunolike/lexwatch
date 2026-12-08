@@ -84,7 +84,7 @@ def _evidence_context(evidence: list[Evidence], draft: list[DraftLine], question
             hints.setdefault(canonical_id(cite), []).append(line.sentence)
     order = sorted(evidence, key=lambda e: (canonical_id(e.id) not in hints, e.kind != "oldnew"))
     return render_sources(order, law, limit, item_limit=EVIDENCE_ITEM_LIMIT, query=question,
-                          hints={key: "\n".join(lines) for key, lines in hints.items()})
+                          hints=hints)
 
 
 def evidence_block(evidence: list[Evidence], draft: list[DraftLine]) -> str:
