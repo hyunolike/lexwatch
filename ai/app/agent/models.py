@@ -3,6 +3,9 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+SUPPORT_REASON_LIMIT = 1000
+
+
 class SupportCheck(BaseModel):
     """A zero-based memo row's support judgment and its optional original quote."""
 
@@ -12,7 +15,7 @@ class SupportCheck(BaseModel):
     verdict: Literal["supported", "unsupported", "uncertain"]
     evidence_id: str | None = None
     quote: str | None = Field(default=None, max_length=4000)
-    reason: str = Field(min_length=1, max_length=1000)
+    reason: str = Field(min_length=1, max_length=SUPPORT_REASON_LIMIT)
 
     @model_validator(mode="after")
     def check_fields(self) -> Self:

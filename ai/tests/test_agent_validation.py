@@ -39,6 +39,21 @@ def test_legacy_id_alias_resolves_without_rewriting_the_citation():
     assert claim.citations == [ARTICLE.id] and article.id == "law:001872:50"
 
 
+@pytest.mark.parametrize("content_level,body", [("discovery", "검색 목록 본문"), ("legacy", " \n")])
+@pytest.mark.parametrize("original_first", [False, True])
+async def test_acquired_original_is_citable_regardless_of_placeholder_order(content_level, body, original_first):
+    placeholder = Evidence(id="law:001872:50", kind="law", title="검색 자료", body=body, content_level=content_level)
+    evidence = [ARTICLE, placeholder] if original_first else [placeholder, ARTICLE]
+    claim = memo()
+    assert validate_citations([claim], evidence, law=LAW_SUMMARY) == []
+
+    llm = Scripted({"checks": [verdict()]})
+    checks = await verify_memo([claim], evidence, llm, time.monotonic() + 10, law=LAW_SUMMARY)
+    assert [(check.verdict, check.evidence_id, check.quote) for check in checks] == [
+        ("supported", evidence[0].id, QUOTE),
+    ]
+
+
 @pytest.mark.parametrize("extra", [
     Evidence(id="prec:9", kind="precedent", title="판례", body="사건 번호", content_level="discovery"),
     Evidence(id="prec:8", kind="precedent", title="판례", body="사건 번호"),
@@ -117,6 +132,19 @@ async def test_same_id_discovery_text_does_not_become_a_quotable_passage():
     assert checks[0].verdict == "uncertain" and checks[0].quote is None
 
 
+@pytest.mark.parametrize("pinned_first", [True, False])
+async def test_legacy_text_cannot_inherit_the_version_of_an_aliased_article(pinned_first):
+    legacy = Evidence(id="law:001872:50", kind="law", title="이전 수집 본문", body="구판에만 있는 조문이다.")
+    evidence = [ARTICLE, legacy] if pinned_first else [legacy, ARTICLE]
+    llm = Scripted({"checks": [verdict(quote=legacy.body)]})
+    checks = await verify_memo([memo()], evidence, llm, time.monotonic() + 10, law=LAW_SUMMARY)
+    assert checks[0].verdict == "uncertain" and checks[0].quote is None
+
+    llm = Scripted({"checks": [verdict()]})
+    checks = await verify_memo([memo()], evidence, llm, time.monotonic() + 10, law=LAW_SUMMARY)
+    assert (checks[0].verdict, checks[0].evidence_id, checks[0].quote) == ("supported", evidence[0].id, QUOTE)
+
+
 async def test_verifier_preserves_an_explicit_unsupported_verdict():
     llm = Scripted({"checks": [verdict(result="unsupported")]})
     checks = await verify_memo([memo()], [ARTICLE], llm, time.monotonic() + 10)
@@ -142,6 +170,13 @@ async def test_verifier_does_not_call_model_for_a_discovery_only_citation():
     article = ARTICLE.model_copy(update={"content_level": "discovery"})
     checks = await verify_memo([memo()], [article], Scripted(), time.monotonic() + 10)
     assert checks[0].verdict == "uncertain" and checks[0].quote is None
+
+
+@pytest.mark.parametrize("citations", [["x" * 1001], [f"unknown:{index}" for index in range(100)]])
+async def test_invalid_citations_yield_bounded_uncertainty(citations):
+    checks = await verify_memo([memo(*citations)], [ARTICLE], Scripted(), time.monotonic() + 10)
+    assert [(check.sentence_index, check.verdict, check.quote) for check in checks] == [(0, "uncertain", None)]
+    assert "인용" in checks[0].reason and len(checks[0].reason) <= 1000
 
 
 async def test_verifier_provider_output_error_does_not_leak_its_payload():

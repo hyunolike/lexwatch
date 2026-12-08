@@ -10,11 +10,15 @@ import time
 from pydantic import BaseModel, ConfigDict
 
 from app.agent.evidence import canonical_id, evidence_text, merge_evidence
-from app.agent.models import SupportCheck
+from app.agent.models import SUPPORT_REASON_LIMIT, SupportCheck
 from app.agent.prompts import TRUNC_MARK
 from app.agent.tools import BODY_LIMIT
 from app.providers.llm.base import LLMError, LLMProvider, OutputInvalid
 from app.schemas import Evidence, LawSummary, MemoSentence
+
+
+_MAX_CITATION_DIAGNOSTICS = 5
+_MAX_DIAGNOSTIC_ID_LENGTH = 80
 
 
 def evidence_index(evidence: Iterable[Evidence], *, law: LawSummary | None = None) -> dict[str, Evidence]:
@@ -36,7 +40,12 @@ def evidence_index(evidence: Iterable[Evidence], *, law: LawSummary | None = Non
         if law and law.mst and _law_id(item) == law.law_id and source_mst and source_mst != law.mst:
             raise ValueError("EVIDENCE_CONFLICT")
         before = indexed[key]
-        if citation_problem(before, law) or citation_problem(item, law):
+        if citation_problem(item, law):
+            continue
+        if citation_problem(before, law) or (item.source_mst and not before.source_mst):
+            indexed[key] = item.model_copy(update={"id": before.id})
+            continue
+        if before.source_mst and not item.source_mst:
             continue
         merged = merge_evidence(before, item)
         if item.truncated and merged.passages != before.passages:
@@ -87,8 +96,15 @@ def _citation_errors(
     for cite in dict.fromkeys(line.citations):
         item = indexed.get(canonical_id(cite))
         problem = citation_problem(item, law) if item else "확보한 근거에 없는 인용입니다."
-        if problem:
-            problems.append(f"인용 {cite!r} — {problem}")
+        if not problem:
+            continue
+        if len(problems) >= _MAX_CITATION_DIAGNOSTICS:
+            problems.append("다른 인용 오류도 있습니다.")
+            break
+        label = repr(cite[:_MAX_DIAGNOSTIC_ID_LENGTH])
+        if len(cite) > _MAX_DIAGNOSTIC_ID_LENGTH or len(label) > _MAX_DIAGNOSTIC_ID_LENGTH:
+            label = label[:_MAX_DIAGNOSTIC_ID_LENGTH] + "…"
+        problems.append(f"인용 {label} — {problem}")
     return problems
 
 
@@ -126,6 +142,8 @@ _NO_TIME = "제한 시간 안에 문장과 근거를 대조하지 못했습니�
 
 
 def _uncertain(index: int, reason: str) -> SupportCheck:
+    if len(reason) > SUPPORT_REASON_LIMIT:
+        reason = reason[:SUPPORT_REASON_LIMIT - 1] + "…"
     return SupportCheck(sentence_index=index, verdict="uncertain", reason=reason)
 
 
