@@ -47,11 +47,11 @@
 
 **Interfaces:** 평가 JSONL은 `id`, `split`, `law_id`, `mst`, `category`, `input`, `expected`를 갖는다. `evaluate_case(case, result) -> dict`는 원문 여부, 인용 ID, quote 존재, 보류 상태를 결정적으로 측정한다. 모델 정확도를 대신 판정하지 않는다.
 
-- [ ] Step 1: 최소 40건, 개발·보류 그룹 분리와 JSON 형식을 검사하는 테스트를 작성한다. 원문 없음, 혼합 인용, 버전 충돌, 예외와 근거 부족을 포함한다.
-- [ ] Step 2: `cd ai && uv run pytest tests/test_agent_eval.py -q`의 실패를 확인한다.
-- [ ] Step 3: 실제 녹화 자료에 근거한 사례와 합성 오류 사례를 구분해 작성하고 오프라인 채점기와 결과 CLI를 구현한다. 기존 20건/36질의는 보존한다.
-- [ ] Step 4: 해당 테스트와 기존 AI 전체를 실행한다. 기준선 JSON에 코드 SHA, 공급자, 모델, 데이터 지문과 실호출 여부를 기록한다.
-- [ ] Step 5: 관련 파일만 커밋한다. `test: 에이전트 근거 검증 기준선과 평가 사례`.
+- [x] Step 1: 최소 40건, 개발·보류 그룹 분리와 JSON 형식을 검사하는 테스트를 작성한다. 원문 없음, 혼합 인용, 버전 충돌, 예외와 근거 부족을 포함한다.
+- [x] Step 2: `cd ai && uv run pytest tests/test_agent_eval.py -q`의 실패를 확인한다.
+- [x] Step 3: 실제 녹화 자료에 근거한 사례와 합성 오류 사례를 구분해 작성하고 오프라인 채점기와 결과 CLI를 구현한다. 기존 20건/36질의는 보존한다.
+- [x] Step 4: 해당 테스트와 기존 AI 전체를 실행한다. 기준선 JSON에 코드 SHA, 공급자, 모델, 데이터 지문과 실호출 여부를 기록한다.
+- [x] Step 5: 관련 파일만 커밋한다. `test: 에이전트 근거 검증 기준선과 평가 사례`.
 
 ### Task 2: 원문 확보와 출처 계약
 
@@ -59,11 +59,11 @@
 
 **Interfaces:** `Evidence`는 설계의 nullable 출처 필드를 추가한다. `LawApi.precedent(id: str) -> dict[str, str]`, `LawApi.administrative_rule(id: str) -> dict[str, str]`가 정규화 원문을 반환한다. `normalize_source(text: str) -> str`, `source_digest(text: str) -> str`를 공용 규칙으로 사용한다. 기존 `Tools.run(name, args) -> list[Evidence]` 계약은 유지한다.
 
-- [ ] Step 1: 목록 성공/상세 실패, 빈 원문, 실제 판시사항·부칙, HTML 스크립트 제외, OC 없는 주소, MST 사용, 동일 원문 다른 구절과 실제 충돌의 테스트를 작성한다.
-- [ ] Step 2: `cd ai && uv run pytest tests/test_source_evidence.py -q`에서 실패를 확인한다.
-- [ ] Step 3: 상세 API 파서와 상위 최대 2건 조회, 출처 메타데이터, 인용 가능한 본문 구분을 구현한다. 모든 외부 요청에 runtime 예산 hook을 연결할 수 있게 `LawApi`의 요청 전 callback을 제공한다.
-- [ ] Step 4: 새 테스트, 기존 법제처 녹화와 agent 테스트를 실행한다. 동일 조문 ID는 기존 한글 조문 형식으로 맞춘다.
-- [ ] Step 5: 관련 파일만 커밋한다. `feat(ai): 검색한 판례와 행정규칙의 원문을 확보한다`.
+- [x] Step 1: 목록 성공/상세 실패, 빈 원문, 실제 판시사항·부칙, HTML 스크립트 제외, OC 없는 주소, MST 사용, 동일 원문 다른 구절과 실제 충돌의 테스트를 작성한다.
+- [x] Step 2: `cd ai && uv run pytest tests/test_source_evidence.py -q`에서 실패를 확인한다.
+- [x] Step 3: 상세 API 파서와 상위 최대 2건 조회, 출처 메타데이터, 인용 가능한 본문 구분을 구현한다. 모든 외부 요청에 runtime 예산 hook을 연결할 수 있게 `LawApi`의 요청 전 callback을 제공한다.
+- [x] Step 4: 새 테스트, 기존 법제처 녹화와 agent 테스트를 실행한다. 동일 조문 ID는 기존 한글 조문 형식으로 맞춘다.
+- [x] Step 5: 관련 파일만 커밋한다. `feat(ai): 검색한 판례와 행정규칙의 원문을 확보한다`.
 
 ### Task 3: 버전 전달과 인용·문장 검증
 
@@ -71,11 +71,11 @@
 
 **Interfaces:** `validate_citations(memo, evidence) -> list[str]`, `verify_memo(memo, evidence, llm, deadline) -> list[SupportCheck]`. `SupportCheck`는 문장 번호·verdict·근거 ID·quote·사유다. `ReviewChatRequest.law: LawSummary | None`를 추가한다. legacy `analyze` 진입점은 유지한다.
 
-- [ ] Step 1: 교정 후에도 없는 인용을 반환하는 분석, 혼합 인용 채팅, 없는 quote, 목록 인용, uncertain·잘린 근거, 채팅 MST 전달을 테스트한다.
-- [ ] Step 2: 새 테스트를 실행하고 기존 기대 동작과 충돌하는 테스트는 명세 AR-05에 맞게 갱신한 뒤 실패를 확인한다.
-- [ ] Step 3: 결정적 인용 게이트와 제한된 구조화 근거 대조를 구현한다. 채팅의 전체 답변 교정은 기존 36초 안에서 한 번까지다.
-- [ ] Step 4: `cd ai && uv run pytest tests/test_agent_validation.py tests/test_agent.py tests/test_review_chat.py -q`를 통과시킨다.
-- [ ] Step 5: 관련 파일만 커밋한다. `fix(ai): 근거 밖 인용과 확인되지 않은 주장을 차단한다`.
+- [x] Step 1: 교정 후에도 없는 인용을 반환하는 분석, 혼합 인용 채팅, 없는 quote, 목록 인용, uncertain·잘린 근거, 채팅 MST 전달을 테스트한다.
+- [x] Step 2: 새 테스트를 실행하고 기존 기대 동작과 충돌하는 테스트는 명세 AR-05에 맞게 갱신한 뒤 실패를 확인한다.
+- [x] Step 3: 결정적 인용 게이트와 제한된 구조화 근거 대조를 구현한다. 채팅의 전체 답변 교정은 기존 36초 안에서 한 번까지다.
+- [x] Step 4: `cd ai && uv run pytest tests/test_agent_validation.py tests/test_agent.py tests/test_review_chat.py -q`를 통과시킨다.
+- [x] Step 5: 관련 파일만 커밋한다. `fix(ai): 근거 밖 인용과 확인되지 않은 주장을 차단한다`.
 
 ### Task 4: LangGraph와 영속 분석 실행
 
@@ -83,12 +83,12 @@
 
 **Interfaces:** `run_analysis(req: AnalyzeRequest, llm: LLMProvider | None = None) -> AnalyzeResponse` is the graph entry; `analyze` dispatches by `AGENT_RUNTIME`. `analysis_id`, `input_fingerprint`, `graph_version` are optional in legacy and required in graph mode. `RuntimeError` variants map to safe 409/503 responses. `AnalysisBudget` reserves tools/HTTP/model/provider slots durably before invocation.
 
-- [ ] Step 1: Write tests: completed model/tool nodes are reused, source failures keep budget, partial 120s timeout gives resumable 503, cumulative exhaustion gives terminal hold, same ID different input gives 409, duplicate requests give busy, graph version changes do not deserialize old state, keyless needs no DB.
-- [ ] Step 2: Run `cd ai && uv run pytest tests/test_agent_graph.py -q`; confirm failures before implementation.
-- [ ] Step 3: Implement discrete StateGraph nodes using the existing providers, bounded repair and support validation. Use PostgreSQL checkpointer, a separate runtime ledger keyed by analysis ID, session advisory lock and at most two pooled checkpoint connections. Capture usage at each provider attempt without persisting credentials.
-- [ ] Step 4: Preserve existing HTTP request authentication. Open and close the checkpointer connection in FastAPI lifespan; add explicit admin initialization/prune commands and configuration. Legacy stays the default. CI uses a PostgreSQL service for persistence tests; local tests use an explicit temporary DB DSN.
-- [ ] Step 5: Run real PostgreSQL tests including a child-process exit/restart. A persistence test may be skipped when no DSN exists locally, but CI must require it. Do not label skipped persistence as verified.
-- [ ] Step 6: Commit task files. `feat(ai): LangGraph 분석을 영속 체크포인트에서 재개한다`.
+- [x] Step 1: Write tests: completed model/tool nodes are reused, source failures keep budget, partial 120s timeout gives resumable 503, cumulative exhaustion gives terminal hold, same ID different input gives 409, duplicate requests give busy, graph version changes do not deserialize old state, keyless needs no DB.
+- [x] Step 2: Run `cd ai && uv run pytest tests/test_agent_graph.py -q`; confirm failures before implementation.
+- [x] Step 3: Implement discrete StateGraph nodes using the existing providers, bounded repair and support validation. Use PostgreSQL checkpointer, a separate runtime ledger keyed by analysis ID, session advisory lock and at most two pooled checkpoint connections. Capture usage at each provider attempt without persisting credentials.
+- [x] Step 4: Preserve existing HTTP request authentication. Open and close the checkpointer connection in FastAPI lifespan; add explicit admin initialization/prune commands and configuration. Legacy stays the default. CI uses a PostgreSQL service for persistence tests; local tests use an explicit temporary DB DSN.
+- [x] Step 5: Run real PostgreSQL tests including a child-process exit/restart. A persistence test may be skipped when no DSN exists locally, but CI must require it. Do not label skipped persistence as verified.
+- [x] Step 6: Commit task files. `feat(ai): LangGraph 분석을 영속 체크포인트에서 재개한다`.
 
 **Additional exact scope from review:** Modify `ai/app/providers/llm/nim.py`, `ai/app/providers/llm/base.py`, `ai/tests/test_failover.py`, `ai/tests/test_nim.py`. `ai/app/agent/validation.py` permits graph callers to propagate timeouts so an interrupted verifier can resume; legacy/chat remain compatible. Logical-model reservations are performed by graph nodes. Test a provider's internal 429 retries followed by failover and assert durable attempt count equals physical sends, with safe unknown usage on failures. Kill only the lock session, acquire a newer generation in a second request, then assert the old request cannot save a checkpoint, reserve another slot or publish its late result. Test frozen v1 input on a v2 deployment without old checkpoint deserialization or budget/repair reset.
 
@@ -98,11 +98,11 @@
 
 **Interfaces:** Store provenance in nullable `Evidence.ProvenanceJson`; reuse SourceUrl/FetchedAt. Freeze the request in StepRun.InputJson under `(Running, Attempt)` ownership before HTTP. `analysis_id` is StepRun.Id, automatic retry reuses the snapshot; admin retry creates a new step. Persist hold reasons in GroupReview.Reason and stage summary.
 
-- [ ] Step 1: Add tests proving retry does not rerun retrieval or change input, a superseded attempt cannot freeze/commit, hold reasons survive, new provenance round trips, chat carries LawChange.Mst, legacy response fields still read.
-- [ ] Step 2: Generate AI contract and compile; verify the behavioral tests fail before production changes.
-- [ ] Step 3: Implement nullable metadata migration, mapping and snapshot creation in a short owned transaction; call HTTP outside it. Preserve the worker's final ownership fence. Do not change approval policy.
-- [ ] Step 4: Run focused backend tests, generated-client drift check and full backend tests. If the local Docker engine cannot run Testcontainers, record the environment failure and use supported CI rather than reporting success.
-- [ ] Step 5: Commit related files. `feat(api): 분석 입력과 근거 버전을 고정하고 재개 요청을 연결한다`.
+- [x] Step 1: Add tests proving retry does not rerun retrieval or change input, a superseded attempt cannot freeze/commit, hold reasons survive, new provenance round trips, chat carries LawChange.Mst, legacy response fields still read.
+- [x] Step 2: Generate AI contract and compile; verify the behavioral tests fail before production changes.
+- [x] Step 3: Implement nullable metadata migration, mapping and snapshot creation in a short owned transaction; call HTTP outside it. Preserve the worker's final ownership fence. Do not change approval policy.
+- [x] Step 4: Run focused backend tests, generated-client drift check and full backend tests. If the local Docker engine cannot run Testcontainers, record the environment failure and use supported CI rather than reporting success.
+- [x] Step 5: Commit related files. `feat(api): 분석 입력과 근거 버전을 고정하고 재개 요청을 연결한다`.
 
 **Additional exact scope from review:** Modify `backend/src/LexWatch.Api/Data/LexWatchDb.cs` for nullable JSON metadata mapping, `backend/src/LexWatch.Api/Workflow/Steps/CriticSteps.cs`, `backend/src/LexWatch.Api/Critic/DraftRecheck.cs`, `backend/tests/LexWatch.Tests/AiMappingTests.cs`, `backend/tests/LexWatch.Tests/CriticTests.cs`. Create `backend/src/LexWatch.Api/Ai/EvidenceContent.cs` for shared Body-plus-provenance reading. The existing `AiMapping.cs` and `ReviewEndpoints.cs` also use it. Test a final quote found only in the second passage through persistence, both critics/recheck and the review API. Test conflicting evidence omitted from the snapshot and concurrent groups inserting the same normalized ID; a conflicting memo must never be stored. Reuse the worker ownership fence and add the run-row lock inside its final result transaction; this additionally permits modifying `backend/src/LexWatch.Api/Workflow/WorkflowWorker.cs` and focused `backend/tests/LexWatch.Tests/WorkflowWorkerTests.cs`.
 
@@ -120,11 +120,11 @@
 
 **Interfaces:** Keep offline evaluation and live-model evaluation explicitly separate. Document `AGENT_RUNTIME`, `AGENT_CHECKPOINT_DSN`, init/prune commands, schema ownership and session pooling constraint, activation and rollback order.
 
-- [ ] Step 1: Run AI whole suite with persistence DSN, backend suite, contract drift and relevant Docker build. Run existing web checks if client-visible contracts changed.
-- [ ] Step 2: Execute the offline 40-case evaluation and save exact results. Live-model metrics remain not measured unless actually executed with a suitable key and budget.
-- [ ] Step 3: Obtain a fresh whole-branch code review. Fix critical/important findings once, with failing then passing regression tests, and record residual limitations.
-- [ ] Step 4: Update the runbook and tasks with exact commands/results, skipped checks and next operational activation step. Do not deploy or alter production credentials.
-- [ ] Step 5: Commit documentation and validation evidence. `docs: 에이전트 복구 검증과 운영 전환 절차를 기록한다`.
+- [x] Step 1: Run AI whole suite with persistence DSN, backend suite, contract drift and relevant Docker build. Run existing web checks if client-visible contracts changed.
+- [x] Step 2: Execute the offline 40-case evaluation and save exact results. Live-model metrics remain not measured unless actually executed with a suitable key and budget.
+- [x] Step 3: Obtain a fresh whole-branch code review. Fix critical/important findings once, with failing then passing regression tests, and record residual limitations.
+- [x] Step 4: Update the runbook and tasks with exact commands/results, skipped checks and next operational activation step. Do not deploy or alter production credentials.
+- [x] Step 5: Commit documentation and validation evidence. `docs: 에이전트 복구 검증과 운영 전환 절차를 기록한다`.
 
 ## Self-review
 
@@ -144,3 +144,7 @@ The historical Stage9 FAIL remains in the review report. Before implementation t
 ## Final review fix scope (2026-12-08)
 
 The independent review of `f871748..746e74f` identified C1 and I1–I8 plus three minor findings. One consolidated fix wave addresses the original AR source, privacy, visibility, context and evaluation contracts. The additional production path is `ai/app/agent/context.py` for shared bounded model context. `backend/src/LexWatch.Api/LawApi/LawApiClient.cs` and `backend/tests/LexWatch.Tests/LawApiClientTests.cs` preserve recorded nested-array legal text and verify source digests. Existing `fixtures/retrieval/provenance_golden.json` carries actual recorded article parity; versioned `eval/results/agent_*_v2_2026-12-08.json` preserve the original v1 artifacts while measuring corrected mechanical checks with explicit evaluator/runtime hashes. Chat remains nonpersistent, workflow authority and approval policy remain unchanged. Final findings, fix evidence and scoped re-review are retained with the completion audit.
+
+## Completion evidence
+
+Code completion: `124b9c7`. The final scoped re-review closed C1, I1–I8 and all three minor findings; the original reports and correction history remain under `reviews/`. Python270 including28 PostgreSQL tests, native.NET371, web368 plus13 CSS tests, type/lint/build, all three rebuilt images, offline keyless smoke and zero generated-contract drift are recorded in tasks.md and the completion audit. The strict v2 evaluator ran the same40 cases on archived f871748 and the corrected app tree:20/40 and40/40. This does not measure live model quality. Production deployment and graph activation were not performed; legacy remains default.
