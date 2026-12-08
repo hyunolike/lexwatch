@@ -39,6 +39,47 @@ public class AnalysisSnapshotTests(PostgresFixture pg) : IAsyncLifetime
             checks = new[] { new { sentence_index = 0, verdict = "supported", evidence_id = id, quote = sentence, reason = "일치" } } },
     };
 
+    private static object LegacyResponse(string id, string body) => new
+    {
+        status = "ok", memo = new[] { new { sentence = body, citations = new[] { id } } },
+        new_evidence = new[] { new { id, kind = "law", title = "구계약 원문", body } },
+        provider = AiStub.Provider(),
+    };
+
+    [Theory]
+    [InlineData("기한은 30일이다.", false)]
+    [InlineData("기한은 10일이다.", true)]
+    public async Task Legacy_alias_requires_matching_normalized_full_body(string incoming, bool matches)
+    {
+        const string stored = "law:L1:제23조";
+        const string alias = "law:L1:23";
+        const string body = "기한은 10일이다.  ";
+        var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
+        var group = await AiSeed.GroupAsync(pg, run.Id);
+        var step = await AiSeed.StepAsync(pg, run.Id, "analyze", group.Id);
+        await using var db = pg.CreateDb();
+        await db.Evidence.Where(e => e.EvidenceId == stored).ExecuteUpdateAsync(s => s.SetProperty(e => e.Body, body));
+        using var ai = new AiStub();
+        ai.Json("/analyze", 200, LegacyResponse(alias, incoming));
+        var result = await AiSeed.ExecuteAsync(pg, new AnalyzeStep(ai.Gateway(), TimeProvider.System), step.Id);
+        if (matches)
+        {
+            Assert.IsType<StepResult.Succeeded>(result);
+            var draft = await db.MemoDrafts.SingleAsync();
+            var memo = JsonSerializer.Deserialize<List<MemoSentenceDto>>(draft.SentencesJson, AiMapping.Json)!;
+            Assert.Equal(stored, memo.Single().Citations.Single());
+        }
+        else
+        {
+            Assert.Equal("EVIDENCE_CONFLICT", Assert.IsType<StepResult.NeedsReview>(result).Reason);
+            Assert.Empty(await db.MemoDrafts.ToListAsync());
+        }
+        Assert.Equal(2, await db.Evidence.CountAsync());
+        var row = await db.Evidence.AsNoTracking().SingleAsync(e => e.EvidenceId == stored);
+        Assert.Equal(body, row.Body);
+        Assert.Null(row.ProvenanceJson);
+    }
+
     [Fact]
     public async Task Equal_full_legacy_hash_accepts_selected_version_under_stored_citation_id()
     {
@@ -104,6 +145,11 @@ public class AnalysisSnapshotTests(PostgresFixture pg) : IAsyncLifetime
     [InlineData("https://www.law.go.kr/DRF/lawService.do?target=prec&ID=42&type=HTML", true)]
     [InlineData("https://www.law.go.kr/DRF/lawService.do?target=prec&%4f%43=sensitive", false)]
     [InlineData("https://user:sensitive@www.law.go.kr/판례/42", false)]
+    [InlineData("https://www.law.go.kr/DRF/lawService.do?target=prec&ID=42&type=HTML&serviceKey=viewer-sentinel", false)]
+    [InlineData("https://www.law.go.kr/DRF/lawService.do?target=prec&ID=42%26serviceKey%3Dviewer-sentinel", false)]
+    [InlineData("https://www.law.go.kr/판례/(일련번호)42#viewer-sentinel", false)]
+    [InlineData("https://www.law.go.kr/행정규칙/(일련번호)42", true)]
+    [InlineData("https://www.law.go.kr/법령/(일련번호)100003", true)]
     public async Task Stores_public_viewer_identity_and_only_typed_provenance(string url, bool allowed)
     {
         const string id = "prec:42";
@@ -170,8 +216,10 @@ public class AnalysisSnapshotTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal(2, await db.Evidence.CountAsync());
     }
 
-    [Fact]
-    public async Task Concurrent_group_results_reconcile_aliases_after_both_http_calls()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Concurrent_group_results_reconcile_aliases_after_both_http_calls(bool legacy)
     {
         var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
         var clock = new FakeTime(DateTimeOffset.UtcNow);
@@ -188,7 +236,8 @@ public class AnalysisSnapshotTests(PostgresFixture pg) : IAsyncLifetime
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var arrived = 0;
         foreach (var (group, id) in new[] { ("labor", "law:L1:77"), ("privacy", "law:L1:제77조") })
-            ai.Json("/analyze", 200, Response(id, group, Source(id, group)), partialMatch: new { group_code = group });
+            ai.Json("/analyze", 200, legacy ? LegacyResponse(id, group) : Response(id, group, Source(id, group)),
+                partialMatch: new { group_code = group });
         var worker = Seed.Worker(pg, clock, new PauseAnalyze(new AnalyzeStep(ai.Gateway(), clock), async () =>
         {
             if (Interlocked.Increment(ref arrived) == 2) entered.SetResult();

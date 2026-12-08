@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.WebUtilities;
 using EvidenceRow = LexWatch.Api.Data.Entities.Evidence;
 
 namespace LexWatch.Api.Ai;
@@ -36,12 +37,13 @@ public static partial class EvidenceContent
     {
         if (row.ProvenanceJson is null)
             return new Evidence { Id = row.EvidenceId, Kind = row.Kind, Title = row.Title, Body = row.Body,
-                Source_url = PublicUrl(row.SourceUrl) ? row.SourceUrl : null, Fetched_at = row.FetchedAt, Passages = [] };
+                Source_url = PublicViewerUrl(row.SourceUrl), Fetched_at = row.FetchedAt, Passages = [] };
         var json = JsonNode.Parse(row.ProvenanceJson)!.AsObject();
         if (json["version"]?.GetValue<int>() != 1) throw new InvalidDataException("Unknown evidence provenance version");
         json.Remove("version");
         var source = json.Deserialize<Evidence>()!;
         source.Id = row.EvidenceId;
+        source.Source_url = PublicViewerUrl(source.Source_url);
         source.Passages ??= [];
         return source;
     }
@@ -70,20 +72,45 @@ public static partial class EvidenceContent
             Id = row.EvidenceId, Kind = row.Kind, Title = row.Title, Body = body, Passages = [],
             Content_level = EvidenceContent_level.Source_text, Source_id = law.LawId,
             Source_mst = string.IsNullOrEmpty(law.Mst) ? null : law.Mst,
-            Source_url = string.IsNullOrEmpty(law.Mst) ? $"https://www.law.go.kr/법령/(법령ID){Uri.EscapeDataString(law.LawId)}"
-                : $"https://www.law.go.kr/법령/(일련번호){Uri.EscapeDataString(law.Mst)}",
+            Source_url = PublicViewerUrl(string.IsNullOrEmpty(law.Mst)
+                ? $"https://www.law.go.kr/법령/(법령ID){Uri.EscapeDataString(law.LawId)}"
+                : $"https://www.law.go.kr/법령/(일련번호){Uri.EscapeDataString(law.Mst)}"),
             Effective_date = law.EffectiveDate is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
             Fetched_at = row.FetchedAt, Source_sha256 = Digest(normalized), Body_sha256 = Digest(body),
             Truncated = normalized.Length != body.Length,
         };
     }
 
-    [GeneratedRegex(@"(?:[?&#;])(?:oc|law[_-]?oc|(?:x[_-]?)?api[_-]?key|(?:access[_-]?|refresh[_-]?|(?:x[_-]?)?ai[_-]?)?token|authorization|password|client[_-]?secret|cookie)=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex CredentialParameter();
+    [GeneratedRegex(@"\A/(?:법령/\((?:법령ID|일련번호)\)|(?:판례|행정규칙)/\(일련번호\))[0-9]+\z")]
+    private static partial Regex PublicPermalink();
 
-    private static bool PublicUrl(string? url) => url == null ||
-        (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http"
-         && uri.Host != "" && uri.UserInfo == "" && !CredentialParameter().IsMatch(Uri.UnescapeDataString(url)));
+    // Rebuild links from public identifiers. Never store the original authority, query or fragment.
+    private static string? PublicViewerUrl(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+            uri.IdnHost is not ("www.law.go.kr" or "law.go.kr") || !uri.IsDefaultPort ||
+            uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
+            return null;
+
+        var origin = $"{uri.Scheme}://{uri.IdnHost}";
+        var path = Uri.UnescapeDataString(uri.AbsolutePath);
+        if (uri.Query.Length == 0) return PublicPermalink().IsMatch(path) ? origin + path : null;
+        if (path != "/DRF/lawService.do") return null;
+
+        var query = QueryHelpers.ParseQuery(uri.Query);
+        if (query.Any(p => p.Value.Count != 1) || !query.TryGetValue("target", out var targets)) return null;
+        var target = targets[0];
+        if (target is not ("law" or "oldAndNew" or "prec" or "admrul")) return null;
+        var idName = query.ContainsKey("ID") ? "ID" : "MST";
+        if (idName == "MST" && target is not ("law" or "oldAndNew")) return null;
+        if (!query.TryGetValue(idName, out var ids) || ids[0] is not { Length: > 0 } id || !id.All(char.IsAsciiDigit))
+            return null;
+        var hasType = query.TryGetValue("type", out var types);
+        if (query.Count != (hasType ? 3 : 2) || (hasType && types[0] is not ("HTML" or "XML" or "JSON")))
+            return null;
+        var link = $"{origin}{path}?target={target}&{idName}={id}";
+        return hasType ? $"{link}&type={types[0]}" : link;
+    }
 
     private static bool IsListing(Evidence e) => e.Content_level == EvidenceContent_level.Discovery ||
         (e.Content_level == EvidenceContent_level.Legacy &&
@@ -92,7 +119,8 @@ public static partial class EvidenceContent
     public static void Validate(Evidence e, LawSummary law)
     {
         e.Passages ??= [];
-        if (!PublicUrl(e.Source_url)) throw new EvidenceHold("UNSAFE_SOURCE_DATA");
+        if (e.Source_url != null)
+            e.Source_url = PublicViewerUrl(e.Source_url) ?? throw new EvidenceHold("UNSAFE_SOURCE_DATA");
         if (e.Body_sha256 != null && e.Body_sha256 != Digest(e.Body)) throw new EvidenceHold("EVIDENCE_CONFLICT");
         if (e.Content_level == EvidenceContent_level.Source_text &&
             (string.IsNullOrEmpty(e.Source_sha256) || string.IsNullOrEmpty(e.Body_sha256)))
@@ -112,7 +140,9 @@ public static partial class EvidenceContent
     public static void CheckIdentities(IReadOnlyList<Evidence> sources)
     {
         if (sources.Select(e => e.Source_mst).Where(x => x != null).Distinct().Skip(1).Any() ||
-            sources.Select(e => e.Source_sha256).Where(x => x != null).Distinct().Skip(1).Any())
+            sources.Select(e => e.Source_sha256 ??
+                (e.Content_level == EvidenceContent_level.Legacy && !IsListing(e) ? Digest(e.Body) : null))
+                .Where(x => x != null).Distinct().Skip(1).Any())
             throw new EvidenceHold("EVIDENCE_CONFLICT");
         var pinned = sources.FirstOrDefault(e => e.Content_level == EvidenceContent_level.Source_text);
         if (pinned != null && sources.Any(e => e.Content_level == EvidenceContent_level.Legacy && !IsListing(e)

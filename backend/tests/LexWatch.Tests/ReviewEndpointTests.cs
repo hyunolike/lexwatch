@@ -53,6 +53,28 @@ public class ReviewEndpointTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Credentialed_viewer_is_absent_from_storage_and_review_detail()
+    {
+        const string id = "prec:42";
+        const string sentinel = "viewer-sentinel";
+        var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
+        var group = await AiSeed.GroupAsync(pg, run.Id);
+        var step = await AiSeed.StepAsync(pg, run.Id, "analyze", group.Id);
+        var source = JsonSerializer.SerializeToNode(AnalysisSnapshotTests.Source(id, "판결 원문"))!.AsObject();
+        source["source_url"] = $"https://www.law.go.kr/DRF/lawService.do?target=prec&ID=42&type=HTML&serviceKey={sentinel}";
+        using var ai = new AiStub();
+        ai.Json("/analyze", 200, AnalysisSnapshotTests.Response(id, "판결 원문", source));
+        await AiSeed.ExecuteAsync(pg, new LexWatch.Api.Workflow.Steps.AnalyzeStep(ai.Gateway(), TimeProvider.System), step.Id);
+        await using var f = Factory();
+        var detail = await As(f, "lawyer").GetStringAsync($"/api/reviews/{group.Id}");
+        Assert.DoesNotContain(sentinel, detail);
+        await using var db = pg.CreateDb();
+        var sources = await db.Evidence.AsNoTracking().ToListAsync();
+        Assert.DoesNotContain(sources, e => (e.SourceUrl ?? "").Contains(sentinel) || (e.ProvenanceJson ?? "").Contains(sentinel));
+        Assert.Empty(await db.MemoDrafts.ToListAsync());
+    }
+
+    [Fact]
     public async Task Selected_precedent_and_second_passage_reach_critics_approval_chat_and_detail()
     {
         const string id = "prec:123";
