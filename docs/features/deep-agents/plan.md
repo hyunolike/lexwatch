@@ -1,6 +1,6 @@
 # Deep Agents Integration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add a real Deep Agents analysis runtime with planning, bounded research delegation and restart recovery.
 
@@ -36,11 +36,11 @@
 
 **Aggregate bound:** Under the existing analyses-row transaction, guarded saver checks latest checkpoints in every namespace of the current thread. Record public full-state encoded bytes in checkpoint metadata. Sum latest namespace sizes plus serialized pending writes belonging to those latest checkpoint IDs. For a proposed full checkpoint replace its namespace contribution; for pending writes conservatively add incoming serialized bytes. This is a conservative upper bound, with atomic row-lock serialization across concurrent saves; historical completed checkpoints are excluded. Pending duplicates may count conservatively but never reduce the bound. No schema migration. Oversize/unsafe save becomes a terminal hold recovered from last safe state.
 
-- [ ] Write failing bridge tests: preserved system/user/assistant/tool roles and IDs, function arguments, structured output, model+provider reservations, deadlines, secrets and unknown objects.
-- [ ] Run `uv run pytest tests/test_deep_model.py tests/test_deep_state.py -q`; expect missing production modules/behavior.
-- [ ] Implement bridge with explicit local token estimation (no tokenizer downloads), provider info and generic safe exceptions. Give all harness model clients the same owner.
-- [ ] Extend guarded saver only in the selected Deep Agents namespace: inspect public message state, metadata and pending writes; serialize and restore supported messages, enforce combined public state size. Existing legacy JSON checks stay unchanged.
-- [ ] Run new tests and existing agent/session tests; expect all passing. Commit this task.
+- [x] Write failing bridge tests: preserved system/user/assistant/tool roles and IDs, function arguments, structured output, model+provider reservations, deadlines, secrets and unknown objects.
+- [x] Run `uv run pytest tests/test_deep_model.py tests/test_deep_state.py -q`; expect missing production modules/behavior.
+- [x] Implement bridge with explicit local token estimation (no tokenizer downloads), provider info and generic safe exceptions. Give all harness model clients the same owner.
+- [x] Extend guarded saver only in the selected Deep Agents namespace: inspect public message state, metadata and pending writes; serialize and restore supported messages, enforce combined public state size. Existing legacy JSON checks stay unchanged.
+- [x] Run new tests and existing agent/session tests; expect all passing. Commit this task.
 
 ## Task 2: Real harness, research and common verification (DA-01/02/03/06/07/09)
 
@@ -48,27 +48,27 @@
 
 **Interfaces:** `build_deep_graph(req,llm,budget,deadline,saver)` returns the outer compiled graph. Reuse `initial_state` and the existing `response` mapper; extend graph state with SDK channels. Extract `analysis_nodes(req,llm,budget,deadline)` from existing graph construction for shared verify/repair without copying validation logic. `ResearchState` carries acquired Evidence and call records through parent and CompiledSubAgent. Deterministic ID reducers reject conflicting content.
 
-- [ ] Write failing real-harness tests using Scripted provider: direct candidate, explicit write_todos, task->research read->candidate, shared evidence/quote, bounded repair and insufficient evidence. Confirm RED.
-- [ ] Add real `create_deep_agent`, explicit Todo middleware and registered project profile; disable default general-purpose subagent. Build a compiled source-researcher without task or write tools. Add it to the parent harness.
-- [ ] Add tools using current schemas and Tools.run, Command state updates and per-command ledger reservations. Serialize individual operations without holding a non-reentrant tool lock while a delegated task invokes child tools. Propagate hard budget/storage errors out of SDK tool handling.
+- [x] Write failing real-harness tests using Scripted provider: direct candidate, explicit write_todos, task->research read->candidate, shared evidence/quote, bounded repair and insufficient evidence. Confirm RED.
+- [x] Add real `create_deep_agent`, explicit Todo middleware and registered project profile; disable default general-purpose subagent. Build a compiled source-researcher without task or write tools. Add it to the parent harness.
+- [x] Add tools using current schemas and Tools.run, Command state updates and per-command ledger reservations. Serialize individual operations without holding a non-reentrant tool lock while a delegated task invokes child tools. Propagate hard budget/storage errors out of SDK tool handling.
 
 **Executable ordering:** Provider bridge rejects the entire response if it contains more than one tool call, before any tool can execute. Prompt and binding request a single tool; rejection is enforced independently of provider support. This prevents parent/sibling tool fan-out. The sole task may synchronously await its child tools without a cross-task lock, and the child has no task tool. Test a response containing two delegations plus a file tool: no tool executes and the run holds. Retry does not silently drop or reorder calls.
-- [ ] Use state-only backend with readonly `/evidence/`, writable `/notes/` only for main, and safe filesystem tool allowlists. Validate normalized paths, secret data and size before any backend mutation.
-- [ ] Mount compiled harness as graph node, then normalize candidate and invoke shared verify/repair. Any final unknown/unsafe tool or invalid candidate fails closed. Capture plan/delegation summaries in generic existing tool history.
-- [ ] Run `uv run pytest tests/test_deep_graph.py tests/test_deep_tools.py tests/test_agent_graph.py -q`; expect PASS, all models/tools counted. Commit.
+- [x] Use state-only backend with readonly `/evidence/`, writable `/notes/` only for main, and safe filesystem tool allowlists. Validate normalized paths, secret data and size before any backend mutation.
+- [x] Mount compiled harness as graph node, then normalize candidate and invoke shared verify/repair. Any final unknown/unsafe tool or invalid candidate fails closed. Capture plan/delegation summaries in generic existing tool history.
+- [x] Run `uv run pytest tests/test_deep_graph.py tests/test_deep_tools.py tests/test_agent_graph.py -q`; expect PASS, all models/tools counted. Commit.
 
 ## Task 3: Runtime identity and contract integration (DA-10/11)
 
 **Files:** modify `ai/app/agent/runtime.py`, `loop.py`, `models.py`, `ai/app/main.py`; `backend/src/LexWatch.Api/Workflow/Steps/AnalyzeStep.cs`; generated `ai/openapi.json`, `backend/src/LexWatch.Api/Ai/AiClient.g.cs`; tests `ai/tests/test_deep_runtime.py` and `backend/tests/LexWatch.Tests/AnalysisSnapshotTests.cs`. Config/docs `.env.example`, `docker-compose.yml`, `docs/deploy.md`, `README.md`, feature task/review records.
 
-- [ ] Write RED tests for selecting deepagents, required identity/storage, keyless explicit fallback, API cancellation and AnalysisInfo.runtime; add .NET stage-summary case.
-- [ ] Select builder+version server-side, initialize the same store for either durable mode, and use the selected version for both cached responses and owner/thread identity. Preserve old behavior in both old modes.
-- [ ] Accept runtime `deepagents` in response model and .NET stage summary; generate OpenAPI/C# together with `scripts/gen-ai-client.sh`.
-- [ ] Run Python runtime and .NET tests plus contract drift check; expect PASS. Document the three modes and current activation status accurately. Commit.
+- [x] Write RED tests for selecting deepagents, required identity/storage, keyless explicit fallback, API cancellation and AnalysisInfo.runtime; add .NET stage-summary case.
+- [x] Select builder+version server-side, initialize the same store for either durable mode, and use the selected version for both cached responses and owner/thread identity. Preserve old behavior in both old modes.
+- [x] Accept runtime `deepagents` in response model and .NET stage summary; generate OpenAPI/C# together with `scripts/gen-ai-client.sh`.
+- [x] Run Python runtime and .NET tests plus contract drift check; expect PASS. Document the three modes and current activation status accurately. Commit.
 
 ## Task 4: Persistence, regression and operations (DA-06/08/09/12)
 
-**Files:** `ai/tests/test_deep_persistence.py`, `eval/agent_contract_eval.py` (if needed to select runtime), results under `eval/results/`, feature reviews/tasks and deployment/readme records.
+**Files:** `ai/tests/test_deep_persistence.py`, `scripts/eval_agent.py` (if needed to select runtime), results under `eval/results/`, feature reviews/tasks and deployment/readme records.
 
 - [ ] Write RED actual PostgreSQL tests for saved parent and delegated tool recovery, full child-process termination/new-process resume, completed replay, mode switching preserving budgets, stale child writes, lost lock, unsafe/oversize state and pending writes.
 - [ ] Fix only observed integration defects, retaining every assertion; run all AI tests with `AGENT_TEST_DSN` against a disposable local PostgreSQL. Expect no skipped DB checks.

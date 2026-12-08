@@ -14,11 +14,11 @@
 |---|---|
 | 사용자와 업무 | 노동, 개인정보, 금융 실무그룹의 법령 개정 검토 |
 | 처리 범위 | 공개 법령 수집 → 관련 그룹 분류 → 근거 검색과 초안 작성 → 자동 검사 → 사람 승인 |
-| 주요 구현 | .NET 업무 워크플로, Python AI 에이전트, 근거 검색, LangGraph 중단 후 복구, Next.js 검토 화면 |
+| 주요 구현 | .NET 업무 워크플로, Python AI 에이전트, 근거 검색, LangGraph 복구와 Deep Agents 조사 위임, Next.js 검토 화면 |
 | 운영 상태 | 웹과 API, AI 배포 완료. LangGraph 운영 전환과 실제 재시작 복구 검증 완료(2026-12-08 기록 기준) |
 | 데모 범위 | 공개 데이터와 데모 역할 사용. 실제 의뢰인 문서와 외부 알림 발송은 제외 |
 
-[화면 둘러보기](#화면-둘러보기) · [해결한 기술 문제](#해결한-기술-문제) · [시스템 구조](#시스템-구조) · [LangGraph 도입 전후](#langgraph-도입-전후) · [검증 결과와 한계](#검증-결과와-한계) · [로컬 실행](#로컬에서-실행하기)
+[화면 둘러보기](#화면-둘러보기) · [해결한 기술 문제](#해결한-기술-문제) · [시스템 구조](#시스템-구조) · [LangGraph 도입 전후](#langgraph-도입-전후) · [Deep Agents 도입](#deep-agents-도입) · [검증 결과와 한계](#검증-결과와-한계) · [로컬 실행](#로컬에서-실행하기)
 
 ## 화면 둘러보기
 
@@ -78,7 +78,7 @@ AI가 초안을 만드는 것 외에도, 사람이 결과를 확인하고 시스
 |---|---|---|
 | 검토 화면 | 초안과 근거 대조, 승인, 실행 이력 표시 | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI / Netlify |
 | 업무 API와 워커 | 수집, 업무 상태, 단계 재시도, 초안 저장, 승인과 데모 알림 | .NET 10, ASP.NET Core, EF Core, OpenTelemetry / Render |
-| AI 서비스 | 관련성 분류, 도구를 사용하는 영향 분석, 과잉해석 검사, 검토 보조 | Python 3.12, FastAPI, LangGraph, uv / Render |
+| AI 서비스 | 관련성 분류, 도구를 사용하는 영향 분석, 과잉해석 검사, 검토 보조 | Python 3.12, FastAPI, LangGraph, Deep Agents, uv / Render |
 | 데이터 저장소 | 법령, 근거, 초안, 승인 기록, 검색 색인과 분석 체크포인트 | PostgreSQL, pgvector / Supabase |
 | 검사와 배포 | 테스트, 서비스 간 API 계약 검사, Docker 빌드, 운영 배포 | GitHub Actions, Docker, Render CLI, Netlify CLI |
 
@@ -138,6 +138,36 @@ AI가 초안을 만드는 것 외에도, 사람이 결과를 확인하고 시스
 
 </details>
 
+## Deep Agents 도입
+
+**LangGraph의 복구 기능 위에 조사 계획과 원문 조사 위임을 추가했습니다.** Deep Agents는 LangChain 도구와 LangGraph 실행 구조를 이용해 계획, 하위 에이전트와 자료 정리를 제공하는 SDK입니다. 별도 AI 모델은 아니며 기존 모델 공급자에 연결했습니다.
+
+| 분석 과정 | 기존 LangGraph | Deep Agents |
+|---|---|---|
+| 조사 진행 | 주 에이전트가 도구를 골라 순차 조회 | 작업을 계획하고 `source-researcher`에게 원문 조사를 한 단계 위임 가능 |
+| 자료 정리 | 구조화한 근거와 호출 기록 | 같은 근거에 읽기 전용 가상 원문과 분석별 가상 메모 추가 |
+| 중단 후 복구 | 완료한 분석 노드 재사용 | 부모와 조사 에이전트의 완료 지점도 함께 저장하고 재개 |
+| 초안 검증 | 실제 원문과 인용 확인, 제한된 보완 | 같은 검증을 재사용. 하위 에이전트의 요약이나 생성 메모는 근거로 채택하지 않음 |
+
+```mermaid
+flowchart LR
+  A[.NET: 입력 고정] --> B[Deep Agents: 조사 계획]
+  B --> C[주 에이전트의 원문 조회]
+  B --> D[source-researcher에 조사 위임]
+  C --> E[확보한 원문과 호출 기록]
+  D --> E
+  E --> F[공통 인용 검증과 제한된 보완]
+  F --> G[.NET: 초안 저장과 사람 승인]
+  B -.-> P[(PostgreSQL 체크포인트)]
+  D -.-> P
+```
+
+계획과 위임은 필요한 경우 사용합니다. 도구 8회, 모델 6회 등 **기존 분석 예산을 부모와 자식이 나눠 씁니다.** 한 응답에서 도구 여러 개를 실행하지 않으며, 자식의 재위임과 메모 쓰기, 호스트 파일과 셸 접근은 차단했습니다. 자동 요약과 암묵적 파일 저장도 비활성화했습니다. 긴 조사를 무제한 수행하는 방식은 아닙니다.
+
+격리된 실제 Cloudflare 모델 검증에서는 계획 작성, 원문 조사 위임과 인용 검증을 거쳐 초안이 완료됐습니다. 모델과 물리 공급자 호출 각 6회, 도구 3회, 원문 요청 1회로 24.4초가 걸렸습니다. 이는 동작 확인 한 건이며 정확도나 평균 지연의 개선을 뜻하지 않습니다. 고정 계약 평가에서는 같은 40개 사례가 세 모드에서 모두 통과했습니다.
+
+현재 코드는 `deepagents`를 선택할 수 있으며 **운영 활성화 검증을 진행 중입니다.** 기존 `langgraph`는 복귀 경로로 유지합니다. [설계](docs/features/deep-agents/design.md) · [구현과 검증 상태](docs/features/deep-agents/tasks.md) · [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md)
+
 ## 검증 결과와 한계
 
 테스트 통과와 실제 모델의 법률적 정확도는 구분합니다. 아래 수치는 **2026-12-08 최종 구현과 운영 호환성 보완 시점의 결과**입니다. [검증 명령과 상세 기록](docs/features/agent-reliability/tasks.md) · [해당 병합 커밋 CI와 배포](https://github.com/hyunolike/lexwatch/actions/runs/48006168064)
@@ -174,7 +204,7 @@ docker compose up --build
 | `http://localhost:5080` | .NET API |
 | `http://localhost:8000/health` | AI 서비스 상태 확인 |
 
-키가 없으면 모델 대체 구현, 키워드 검색과 재현 데이터를 사용합니다. 실제 모델과 법령 API를 연결하려면 [.env.example](.env.example)을 참고해 루트의 `.env`를 설정합니다. 로컬 기본 분석 모드는 `legacy`이며, LangGraph 복구를 사용하려면 체크포인트 DB 초기화와 연결 설정이 필요합니다. [Compose 설정](docker-compose.yml) · [LangGraph 설정 절차](docs/deploy.md#영향-분석-체크포인트-운영)
+키가 없으면 모델 대체 구현, 키워드 검색과 재현 데이터를 사용합니다. 실제 모델과 법령 API를 연결하려면 [.env.example](.env.example)을 참고해 루트의 `.env`를 설정합니다. 로컬 기본 분석 모드는 `legacy`이며, `langgraph`나 `deepagents` 복구를 사용하려면 체크포인트 DB 초기화와 연결 설정이 필요합니다. [Compose 설정](docker-compose.yml) · [LangGraph 설정 절차](docs/deploy.md#영향-분석-체크포인트-운영)
 
 <details>
 <summary>개발 환경과 테스트 실행 방법</summary>
