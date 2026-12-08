@@ -20,9 +20,10 @@ def source_digest(text: str) -> str:
 def canonical_id(value: str) -> str:
     parts = value.split(":", 2)
     if len(parts) == 3 and parts[0] in {"law", "oldnew"}:
-        article = re.sub(r"^제|조$", "", parts[2].strip())
-        if re.fullmatch(r"\d+(?:의\d+)?", article):
-            return f"{parts[0]}:{parts[1]}:제{article}조"
+        match = re.fullmatch(r"(?:제)?(\d+)(?:조)?(?:의(\d+))?(?:조)?", parts[2].strip())
+        if match:
+            branch = f"의{match[2]}" if match[2] else ""
+            return f"{parts[0]}:{parts[1]}:제{match[1]}조{branch}"
     return value
 
 

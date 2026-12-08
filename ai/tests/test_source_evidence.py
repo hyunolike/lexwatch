@@ -96,3 +96,10 @@ def test_source_normalization_and_conflicting_passages():
     assert any(p.text == "뒷 구절" for p in merged.passages)
     with pytest.raises(ValueError, match="EVIDENCE_CONFLICT"):
         merge_evidence(a, b.model_copy(update={"source_sha256": "b" * 64}))
+
+
+def test_branch_article_ids_match_existing_korean_article_order():
+    from app.agent.evidence import canonical_id
+    assert canonical_id("law:1:10의2") == "law:1:제10조의2"
+    assert canonical_id("law:1:제10조의2") == "law:1:제10조의2"
+    assert canonical_id("oldnew:1:10") == "oldnew:1:제10조"
