@@ -421,6 +421,9 @@ namespace LexWatch.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ProvenanceJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("SourceUrl")
                         .HasColumnType("text");
 

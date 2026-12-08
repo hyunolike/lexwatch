@@ -50,11 +50,15 @@ public class FetchArticlesStep(LawApiClient api, TimeProvider time) : IStepHandl
         void Add(string id, string kind, string title, string body, string? changeMarksJson = null)
         {
             if (!existing.Add(id)) return;
-            db.Evidence.Add(new Evidence
+            var row = new Evidence
             {
                 RunId = ctx.Run.Id, EvidenceId = id, Kind = kind, Title = title, Body = body, FetchedAt = now,
                 ChangeMarksJson = changeMarksJson,
-            });
+            };
+            var source = Ai.EvidenceContent.FromFetch(row, change);
+            row.SourceUrl = source.Source_url;
+            row.ProvenanceJson = Ai.EvidenceContent.Encode(source);
+            db.Evidence.Add(row);
             added++;
         }
 

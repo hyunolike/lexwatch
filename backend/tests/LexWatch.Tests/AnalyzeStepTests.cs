@@ -93,7 +93,7 @@ public class AnalyzeStepTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Retried_step_replaces_tool_calls_and_bumps_draft_version()
+    public async Task Completed_response_redelivery_creates_no_new_draft_but_fresh_step_can()
     {
         using var ai = new AiStub();
         StubAnalyze(ai);
@@ -102,7 +102,12 @@ public class AnalyzeStepTests(PostgresFixture pg) : IAsyncLifetime
         var step = await AiSeed.StepAsync(pg, run.Id, "analyze", g.Id);
 
         await AiSeed.ExecuteAsync(pg, Step(ai), step.Id);
-        await AiSeed.ExecuteAsync(pg, Step(ai), step.Id); // 같은 StepRun 재시도
+        await AiSeed.ExecuteAsync(pg, Step(ai), step.Id);
+        await using (var check = pg.CreateDb()) Assert.Single(await check.MemoDrafts.ToListAsync());
+        var fresh = await AiSeed.StepAsync(pg, run.Id, "analyze", g.Id);
+        await AiSeed.ExecuteAsync(pg, Step(ai), fresh.Id);
+        Assert.Equal(new[] { step.Id.ToString(), fresh.Id.ToString() }, ai.Requests("/analyze")
+            .Select(r => r.RootElement.GetProperty("analysis_id").GetString()));
 
         await using var v = pg.CreateDb();
         Assert.Equal(2, await v.AgentToolCalls.CountAsync(c => c.StepRunId == step.Id));

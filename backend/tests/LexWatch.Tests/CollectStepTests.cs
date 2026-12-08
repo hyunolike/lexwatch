@@ -141,7 +141,10 @@ public class CollectStepTests(PostgresFixture pg) : IAsyncLifetime
         var oldnew = await v.Evidence.SingleAsync(e => e.RunId == run.Id && e.EvidenceId == "oldnew:001872:제50조");
         Assert.Contains("구조문 예시", oldnew.Body);
         Assert.Contains("40시간", oldnew.Body);
-        Assert.Null(oldnew.SourceUrl);
+        Assert.Equal("https://www.law.go.kr/법령/(일련번호)100001", oldnew.SourceUrl);
+        var selected = LexWatch.Api.Ai.AiMapping.Evidence([oldnew]).Single();
+        Assert.Equal("100001", selected.Source_mst);
+        Assert.Equal(AnalysisSnapshotTests.Hash(oldnew.Body), selected.Source_sha256);
         // 합성 fixture에는 <P> 표시가 없어 빈 구간 목록이 저장된다. 법 본문 근거에는 저장하지 않는다.
         Assert.Equal("""{"old":[],"new":[]}""", oldnew.ChangeMarksJson);
         Assert.Null((await v.Evidence.SingleAsync(e => e.RunId == run.Id && e.EvidenceId == "law:001872:제50조")).ChangeMarksJson);

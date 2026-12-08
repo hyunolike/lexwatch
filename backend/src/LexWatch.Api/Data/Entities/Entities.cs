@@ -73,6 +73,7 @@ public class Evidence
 
     /// <summary>oldnew 근거의 법제처 공식 변경 구간. {"old":[[s,e],...],"new":[[s,e],...]}. 그 밖에는 null.</summary>
     public string? ChangeMarksJson { get; set; }
+    public string? ProvenanceJson { get; set; }
 }
 
 /// <summary>조문 검색 색인(hybrid-rag). 실행의 law 근거를 조문 구조 단위로 나눈 청크.</summary>

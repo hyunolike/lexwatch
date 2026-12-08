@@ -66,6 +66,7 @@ public class LexWatchDb(DbContextOptions<LexWatchDb> options) : DbContext(option
         b.Entity<Evidence>(e =>
         {
             e.HasKey(x => new { x.RunId, x.EvidenceId });
+            e.Property(x => x.ProvenanceJson).HasColumnType("jsonb");
             e.HasOne<WorkflowRun>().WithMany().HasForeignKey(x => x.RunId);
         });
 

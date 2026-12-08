@@ -115,7 +115,8 @@ public class RunEndpointTests(PostgresFixture pg) : IAsyncLifetime
             Assert.Equal(2, rows.Count);
             Assert.Equal(StepStatus.Failed, rows.Single(r => r.Id == failedId).Status);
             var fresh = rows.Single(r => r.Id != failedId);
-            Assert.Equal((StepStatus.Pending, "analyze", g.Id, "{\"a\": 1}"), (fresh.Status, fresh.Step, fresh.GroupReviewId, fresh.InputJson));
+            Assert.Equal((StepStatus.Pending, "analyze", g.Id), (fresh.Status, fresh.Step, fresh.GroupReviewId));
+            Assert.Null(fresh.InputJson);
             Assert.Equal(RunStatus.Running, (await db.WorkflowRuns.SingleAsync(r => r.Id == run.Id)).Status);
             Assert.Equal(ReviewStatus.Analyzing, (await db.GroupReviews.SingleAsync(x => x.Id == g.Id)).Status);
         }

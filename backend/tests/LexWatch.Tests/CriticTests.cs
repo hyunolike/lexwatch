@@ -14,6 +14,21 @@ public class CriticTests
     private static Dictionary<string, string> Ev(string id, string body) => new() { [id] = body };
 
     [Fact]
+    public void Approval_rechecks_only_selected_body_and_passages()
+    {
+        var selected = new LexWatch.Api.Ai.Evidence
+        {
+            Id = "prec:1", Kind = "precedent", Title = "판결", Body = "원문에는 10일이라고 한다.",
+            Passages = [new EvidencePassage { Text = "경과기간은 30일이다." }],
+        };
+        var raw = new LexWatch.Api.Data.Entities.Evidence { EvidenceId = selected.Id, Body = "목록에는 40일이라고 한다.",
+            ProvenanceJson = EvidenceContent.Encode(selected) };
+        MemoSentenceDto[] draft = [S("경과기간은 30일이다.", selected.Id), S("경과기간은 40일이다.", selected.Id)];
+        var finding = Assert.Single(DraftRecheck.Run(draft, draft, [], [raw], Change));
+        Assert.Equal((1, "C2-MISMATCH"), (finding.SentenceIndex, finding.RuleId));
+    }
+
+    [Fact]
     public void Unknown_citation_id_is_flagged()
     {
         var f = CitationCritic.Check([S("해고가 제한된다.", "law:L1:제99조")], new HashSet<string> { "law:L1:제23조" });

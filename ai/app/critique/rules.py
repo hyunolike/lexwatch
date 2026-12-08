@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from app.agent.evidence import evidence_text
 from app.schemas import Evidence
 
 RULES: dict[str, str] = {
@@ -27,7 +28,7 @@ _PENALTY = re.compile(r"과태료|벌금|벌칙|과징금")
 
 
 def _has_transition(evidence: list[Evidence]) -> bool:
-    return any(re.search(r"부칙|경과", e.body + e.title) for e in evidence)
+    return any(re.search(r"부칙|경과", evidence_text(e) + e.title) for e in evidence)
 
 
 def _oc01(s: str, ev: list[Evidence]) -> bool:
@@ -53,7 +54,7 @@ def _oc05(s: str, ev: list[Evidence]) -> bool:
         return False
     if not all(e.kind == "old_new" or e.id.startswith("oldnew:") for e in ev):
         return False
-    new_side = [e.body.split("[신조문]", 1)[1] if "[신조문]" in e.body else "" for e in ev]
+    new_side = [part.partition("[신조문]")[2] for e in ev for part in [e.body, *(p.text for p in e.passages)]]
     amount = _AMOUNT.search(s).group(0).replace(" ", "")  # type: ignore[union-attr]
     return not any(amount in n.replace(" ", "") for n in new_side)
 

@@ -60,5 +60,5 @@ public class CriticSourceStep : DeterministicCriticStep
     protected override string NextStep => "critic_judge";
     protected override IReadOnlyList<CriticFindingDto> Run(
         IReadOnlyList<MemoSentenceDto> memo, IReadOnlyList<Data.Entities.Evidence> evidence, LawChange change) =>
-        SourceMatchCritic.Check(memo, evidence.ToDictionary(e => e.EvidenceId, e => e.Body), change);
+        SourceMatchCritic.Check(memo, evidence.ToDictionary(e => e.EvidenceId, EvidenceContent.Text), change);
 }

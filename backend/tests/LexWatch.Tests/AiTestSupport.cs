@@ -108,6 +108,9 @@ public static class AiSeed
         var step = await db.StepRuns.SingleAsync(s => s.Id == stepId);
         var run = await db.WorkflowRuns.SingleAsync(r => r.Id == step.RunId);
         var result = await handler.ExecuteAsync(new StepContext(step, run, db), default);
+        if (result is StepResult.Deferred)
+            return await WorkflowWorker.CommitResultAsync(db, step, run, step.Attempt, result, DateTimeOffset.UtcNow,
+                System.Diagnostics.Stopwatch.StartNew(), default) ?? throw new InvalidOperationException("Lost step ownership");
         await db.SaveChangesAsync();
         return result;
     }

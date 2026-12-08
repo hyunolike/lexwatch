@@ -21,7 +21,7 @@ public static class DraftRecheck
         var findings = new List<RecheckFinding>();
         findings.AddRange(CitationCritic.Check(after, evidence.Select(e => e.EvidenceId).ToHashSet())
             .Select(f => new RecheckFinding(f.SentenceIndex, 1, f.RuleId, f.Message)));
-        findings.AddRange(SourceMatchCritic.Check(after, evidence.ToDictionary(e => e.EvidenceId, e => e.Body), change)
+        findings.AddRange(SourceMatchCritic.Check(after, evidence.ToDictionary(e => e.EvidenceId, EvidenceContent.Text), change)
             .Select(f => new RecheckFinding(f.SentenceIndex, 2, f.RuleId, f.Message)));
 
         var moved = MapSentences(before, after);

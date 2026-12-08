@@ -148,7 +148,7 @@ public static class RunEndpoints
                 db.StepRuns.Add(new StepRun
                 {
                     Id = Guid.NewGuid(), RunId = id, GroupReviewId = s.GroupReviewId, Step = s.Step, Attempt = 0,
-                    Status = StepStatus.Pending, NotBefore = now, InputJson = s.InputJson, ProviderKind = "none",
+                    Status = StepStatus.Pending, NotBefore = now, InputJson = s.Step == "analyze" ? null : s.InputJson, ProviderKind = "none",
                 });
                 if (s.GroupReviewId is { } gid && groups[gid].Status is not ReviewStatus.Approved)
                     groups[gid].Status = ReviewStatus.Analyzing;

@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from app.agent.evidence import evidence_text
 from app.critique.rules import PATTERN_MESSAGE, PATTERNS, RULES, rules_text
 from app.providers.llm.base import OutputInvalid
 from app.providers.llm.factory import get_llm
@@ -65,7 +66,7 @@ def build_system(use_rules: bool) -> str:
 
 def _user_prompt(req: CritiqueRequest) -> str:
     lines = ["근거:"]
-    lines += [f"[{e.id}] ({e.kind}) {e.title}: {e.body}" for e in req.evidence]
+    lines += [f"[{e.id}] ({e.kind}) {e.title}: {evidence_text(e)}" for e in req.evidence]
     lines.append("메모:")
     lines += [f"{i}. {m.sentence} (인용: {', '.join(m.citations)})" for i, m in enumerate(req.memo)]
     return "\n".join(lines)

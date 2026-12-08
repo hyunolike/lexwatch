@@ -90,3 +90,30 @@ def test_cases_file_uses_recorded_statutes_and_covers_every_rule():
             assert "overclaim_sentence_index" not in c
         ids = {e["id"] for e in c["evidence"]}
         assert all(cit in ids for m in c["memo"] for cit in m["citations"])
+
+
+async def test_model_judge_reads_selected_second_passage(monkeypatch):
+    from app.agent.evidence import source_digest
+
+    llm = Scripted({"findings": []})
+    quote = "부칙 제82조의 경과조치"
+    text = ["첫 구절", quote]
+    evidence = {**EV[0], "passages": [
+        {"text": t, "body_sha256": source_digest(t), "source_sha256": source_digest("\n".join(text))}
+        for t in text
+    ]}
+    response = await post(monkeypatch, llm, {**REQ, "evidence": [evidence]})
+    assert response.status_code == 200
+    assert quote in llm.seen[0][1]["content"]
+
+
+async def test_keyless_judge_reads_transition_in_selected_passage(monkeypatch):
+    from app.agent.evidence import source_digest
+    from app.providers.llm.mock import MockLLMProvider
+
+    text = "부칙의 경과조치"
+    ev = {**EV[0], "passages": [{"text": text, "body_sha256": source_digest(text), "source_sha256": source_digest(text)}]}
+    memo = [{"sentence": "시행일 전에 체결한 계약에도 적용된다.", "citations": [ev["id"]]}]
+    result = await post(monkeypatch, MockLLMProvider(), {**REQ, "memo": memo, "evidence": [ev]})
+    assert result.status_code == 200
+    assert "OC-01" not in [finding["rule_id"] for finding in result.json()["findings"]]

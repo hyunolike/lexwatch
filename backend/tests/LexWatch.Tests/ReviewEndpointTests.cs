@@ -53,6 +53,57 @@ public class ReviewEndpointTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Selected_precedent_and_second_passage_reach_critics_approval_chat_and_detail()
+    {
+        const string id = "prec:123";
+        const string quote = "제82조에 따라 12개월 동안 유지한다.";
+        const string listing = "판례 검색 결과";
+        var fetched = DateTimeOffset.Parse("2025-01-01T00:00:00Z");
+        var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
+        var group = await AiSeed.GroupAsync(pg, run.Id);
+        await using (var db = pg.CreateDb())
+        {
+            db.Evidence.Add(new Evidence { RunId = run.Id, EvidenceId = id, Kind = "precedent", Body = listing,
+                Title = "목록", FetchedAt = fetched, ChangeMarksJson = "{}" });
+            await db.SaveChangesAsync();
+        }
+        using var ai = new AiStub();
+        ai.Json("/analyze", 200, AnalysisSnapshotTests.Response(id, quote,
+            AnalysisSnapshotTests.Source(id, "선택한 판결 본문", "첫 번째 구절", quote)));
+        ai.Json("/critique", 200, new { findings = Array.Empty<object>(), provider = AiStub.Provider() });
+        ai.Json("/review-chat", 200, ChatOk);
+        var worker = Seed.Worker(pg, TimeProvider.System,
+            new LexWatch.Api.Workflow.Steps.AnalyzeStep(ai.Gateway(), TimeProvider.System),
+            new LexWatch.Api.Workflow.Steps.CriticCitationStep(), new LexWatch.Api.Workflow.Steps.CriticSourceStep(),
+            new LexWatch.Api.Workflow.Steps.CritiqueStep(ai.Gateway()));
+        await using (var db = pg.CreateDb())
+            await new LexWatch.Api.Workflow.StepQueue(db, TimeProvider.System)
+                .EnqueueAsync(run.Id, new LexWatch.Api.Workflow.NextStep("analyze", group.Id, null));
+        for (int i = 0; i < 4; i++) Assert.True(await worker.RunOnceAsync());
+        var critique = ai.Requests("/critique").Single().RootElement.GetProperty("evidence")[0];
+        Assert.Equal("선택한 판결 본문", critique.GetProperty("body").GetString());
+        Assert.Equal("100003", critique.GetProperty("source_mst").GetString());
+        Assert.Equal(quote, critique.GetProperty("passages")[1].GetProperty("text").GetString());
+        await using var f = ChatFactory(ai);
+        var client = As(f, "lawyer");
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{group.Id}");
+        var evidence = detail.GetProperty("evidence").EnumerateArray().Single(e => e.GetProperty("id").GetString() == id);
+        Assert.Equal("선택한 판결 본문", evidence.GetProperty("excerpt").GetString());
+        Assert.Equal(quote, evidence.GetProperty("passages")[1].GetProperty("text").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/reviews/{group.Id}/chat", new { question = "근거는?" })).StatusCode);
+        var chat = ai.Requests("/review-chat").Single().RootElement.GetProperty("evidence").EnumerateArray()
+            .Single(e => e.GetProperty("id").GetString() == id);
+        Assert.Equal(critique.GetRawText(), chat.GetRawText());
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/reviews/{group.Id}/approve",
+            new { version = detail.GetProperty("version").GetUInt32(), acknowledgedFindingCount = 0 })).StatusCode);
+        await using var check = pg.CreateDb();
+        Assert.Equal(ReviewStatus.Approved, (await check.GroupReviews.SingleAsync()).Status);
+        Assert.Empty(await check.CriticFindings.ToListAsync());
+        var row = await check.Evidence.SingleAsync(e => e.EvidenceId == id);
+        Assert.Equal((listing, fetched, "{}"), (row.Body, row.FetchedAt, row.ChangeMarksJson));
+    }
+
+    [Fact]
     public async Task Missing_role_header_is_403()
     {
         await using var f = Factory();
@@ -615,7 +666,9 @@ public class ReviewEndpointTests(PostgresFixture pg) : IAsyncLifetime
         await using var f = ChatFactory(ai);
         var r = await As(f, "lawyer").PostAsJsonAsync($"/api/reviews/{g.Id}/chat", new { question = "영향 검토 초안 문제점 요약해줘" });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        var draft = ai.Requests("/review-chat").Single().RootElement.GetProperty("draft");
+        var request = ai.Requests("/review-chat").Single().RootElement;
+        Assert.Equal("100003", request.GetProperty("law").GetProperty("mst").GetString());
+        var draft = request.GetProperty("draft");
         Assert.Equal(2, draft.GetArrayLength());
         Assert.Equal("해고가 제한된다.", draft[0].GetProperty("sentence").GetString());
         Assert.Equal("단정", draft[0].GetProperty("findings")[0].GetString());
