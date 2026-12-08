@@ -1,0 +1,30 @@
+flowchart LR
+  accTitle: LangGraph 도입 전후의 분석 복구 비교
+  accDescr: 원문 조회와 초안 작성 후 검증 도중 프로세스가 종료된 경우, 기존 Python 루프는 분석을 다시 시작하고 LangGraph는 저장된 완료 상태에서 검증을 재개한다. 업무 재시도와 최종 저장은 두 경로 모두 .NET이 맡는다.
+
+  subgraph before["도입 전 · 기존 Python 루프"]
+    direction TB
+    b1["원문 조회 완료\n요청 메모리에 유지"]
+    b2["초안 작성 완료\n요청 메모리에 유지"]
+    b3["검증 도중 프로세스 종료"]
+    b4["분석 내부의 진행 상태 유실"]
+    b5["재시도 시 분석을 다시 시작\n원문 조회 · 모델 호출 반복 가능"]
+    b1 --> b2 --> b3 --> b4 --> b5
+  end
+
+  before ~~~ after
+
+  subgraph after["도입 후 · 운영 LangGraph"]
+    direction TB
+    a1["원문 조회 완료\n체크포인트 저장"]
+    a2["초안 작성 완료\n체크포인트 저장"]
+    a3["검증 도중 프로세스 종료"]
+    a4["같은 분석 ID와 고정 입력으로 재호출"]
+    a5["저장된 원문과 초안을 복원\n검증부터 이어서 수행"]
+    a1 --> a2 --> a3 --> a4 --> a5
+  end
+
+  classDef interrupted fill:#fff0ef,stroke:#bd5148,color:#642822
+  classDef persisted fill:#e8f5f1,stroke:#438463,color:#244e38
+  class b3,a3 interrupted
+  class a1,a2,a5 persisted
