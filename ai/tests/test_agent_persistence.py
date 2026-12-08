@@ -445,3 +445,181 @@ async def test_lock_loss_mid_checkpoint_rolls_back_before_next_generation(store,
             await old_write
     async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as new:
         assert await new.saver.aget_tuple(cfg) is None
+
+
+async def test_request_deadline_also_bounds_blocked_ownership(store, monkeypatch):
+    from app.agent import runtime
+    from app.errors import AnalysisError
+
+    monkeypatch.setattr(runtime, "REQUEST_TIMEOUT_S", 0.2, raising=False)
+    r = identified()
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as first:
+        await first.finish(None, 0)
+    async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as blocker:
+        await blocker.execute(
+            "SELECT 1 FROM agent_runtime.analyses WHERE analysis_id=%s FOR UPDATE", (r.analysis_id,)
+        )
+        with pytest.raises(AnalysisError, match="ANALYSIS_SLICE_EXHAUSTED"):
+            await asyncio.wait_for(analyze(r, Scripted()), 1.2)
+
+
+async def test_early_provider_timeout_refunds_unspent_time(store):
+    from app.errors import AnalysisError
+
+    r = identified()
+    with pytest.raises(AnalysisError, match="ANALYSIS_SLICE_EXHAUSTED"):
+        await analyze(r, Scripted(LLMError("retry will not fit", code="LLM_TIMEOUT")))
+    async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as db:
+        row = await (
+            await db.execute(
+                "SELECT consumed_ms,models FROM agent_runtime.analyses WHERE analysis_id=%s", (r.analysis_id,)
+            )
+        ).fetchone()
+        assert row[0] < 10000 and row[1] == 1
+
+
+async def test_initial_claim_loses_its_transaction_when_lock_session_dies(store):
+    from app.errors import AnalysisError
+    from psycopg import sql
+
+    r = identified()
+    dsn = os.environ["AGENT_TEST_DSN"]
+    suffix = uuid4().hex
+    fn = sql.Identifier("agent_runtime", "test_claim_" + suffix)
+    trigger = sql.Identifier("test_claim_" + suffix)
+    barrier = 3391
+    async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as db:
+        await db.execute(
+            sql.SQL(
+                "CREATE FUNCTION {}() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN PERFORM pg_advisory_xact_lock(3391); RETURN NEW; END$$"
+            ).format(fn)
+        )
+        try:
+            await db.execute(
+                sql.SQL(
+                    "CREATE TRIGGER {} BEFORE UPDATE ON agent_runtime.analyses FOR EACH ROW WHEN (NEW.analysis_id={}) EXECUTE FUNCTION {}()"
+                ).format(trigger, sql.Literal(r.analysis_id), fn)
+            )
+            await db.execute("SELECT pg_advisory_lock(%s)", (barrier,))
+            pending = asyncio.create_task(analyze(r, Scripted({"memo": [], "open_questions": ["보류"]})))
+            try:
+                async with asyncio.timeout(4):
+                    while not await (
+                        await db.execute(
+                            "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted",
+                            (barrier,),
+                        )
+                    ).fetchone():
+                        await asyncio.sleep(0.01)
+                killed = await (
+                    await db.execute(
+                        """SELECT pg_terminate_backend(pid,2000) FROM pg_locks WHERE locktype='advisory' AND granted
+                    AND classid=((hashtextextended(%s,0)>>32)&4294967295)::oid AND objid=(hashtextextended(%s,0)&4294967295)::oid""",
+                        (r.analysis_id, r.analysis_id),
+                    )
+                ).fetchone()
+                assert killed == (True,)
+                await db.execute("SELECT pg_advisory_unlock(%s)", (barrier,))
+                with pytest.raises(AnalysisError, match="ANALYSIS_LOCK_LOST"):
+                    await asyncio.wait_for(pending, 3)
+                row = await (
+                    await db.execute(
+                        "SELECT generation, consumed_ms FROM agent_runtime.analyses WHERE analysis_id=%s",
+                        (r.analysis_id,),
+                    )
+                ).fetchone()
+                assert row is None or row == (0, 0)
+            finally:
+                pending.cancel()
+                await asyncio.gather(pending, return_exceptions=True)
+        finally:
+            await db.execute(sql.SQL("DROP FUNCTION {}() CASCADE").format(fn))
+
+
+async def test_returning_to_previous_graph_version_runs_fresh_nodes(store, monkeypatch):
+    from app.agent import runtime
+
+    r = identified()
+    for version, question in (("v1", "최초"), ("v2", "업데이트"), ("v1", "롤백")):
+        monkeypatch.setattr(runtime, "GRAPH_VERSION", version)
+        value = await analyze(r, Scripted({"memo": [], "open_questions": [question]}))
+        assert value.open_questions == [question]
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as current:
+        assert (await current.snapshot())["models"] == 3
+
+
+async def test_persisted_outputs_exclude_configured_plaintext_and_structured_credentials(store, monkeypatch):
+    from app.errors import AnalysisError
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    monkeypatch.setenv("NVIDIA_API_KEY", "synthetic-key-for-public-state")
+    monkeypatch.setenv("LAW_OC", "synthetic-law-owner")
+    r = identified()
+    result = await analyze(
+        r, Scripted({"memo": [], "open_questions": ["이유 synthetic-key-for-public-state 와 synthetic-law-owner"]})
+    )
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        checkpoint = empty_checkpoint()
+        unsafe = {"nested": {"X-Ai-Token": "synthetic-header-value"}}
+        checkpoint["channel_values"] = {"acquired": [unsafe]}
+        checkpoint["channel_versions"] = {"acquired": "1"}
+        cfg = {
+            "configurable": {"thread_id": owner.thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint["id"]}
+        }
+        for operation in (
+            lambda: owner.saver.aput(cfg, checkpoint, {}, checkpoint["channel_versions"]),
+            lambda: owner.saver.aput_writes(cfg, [("memo", unsafe)], "poison"),
+            lambda: owner.finish({"open_questions": ["synthetic-law-owner"]}, 0),
+        ):
+            with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+                await operation()
+        assert result.analysis.termination_reason == "UNSAFE_SOURCE_DATA"
+        async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as db:
+            persisted = [
+                result.model_dump_json().encode(),
+                json.dumps((await owner.snapshot())["result"]).encode(),
+            ]
+            for table, column in (
+                ("checkpoints", "convert_to(checkpoint::text||metadata::text,'UTF8')"),
+                ("checkpoint_writes", "blob"),
+                ("checkpoint_blobs", "blob"),
+            ):
+                rows = await (
+                    await db.execute(
+                        f"SELECT {column} FROM agent_runtime.{table} WHERE thread_id=%s", (owner.thread_id,)
+                    )
+                ).fetchall()
+                persisted.extend(row[0] for row in rows if row[0])
+            for sentinel in (b"synthetic-law-owner", b"synthetic-key-for-public-state", b"synthetic-header-value"):
+                assert not any(sentinel in item for item in persisted)
+
+
+async def test_request_deadline_bounds_final_commit_and_reuses_completed_graph(store, monkeypatch):
+    from app.agent import runtime
+    from app.agent.budget import AnalysisBudget
+    from app.errors import AnalysisError
+
+    monkeypatch.setattr(runtime, "REQUEST_TIMEOUT_S", 0.6)
+    original = AnalysisBudget.finish
+    reached_commit = asyncio.Event()
+    r = identified()
+    async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as blocker:
+
+        async def blocked_finish(owner, result, elapsed):
+            await blocker.execute(
+                "SELECT 1 FROM agent_runtime.analyses WHERE analysis_id=%s FOR UPDATE", (r.analysis_id,)
+            )
+            reached_commit.set()
+            await original(owner, result, elapsed)
+
+        monkeypatch.setattr(AnalysisBudget, "finish", blocked_finish)
+        with pytest.raises(AnalysisError, match="ANALYSIS_SLICE_EXHAUSTED"):
+            await asyncio.wait_for(analyze(r, Scripted({"memo": [], "open_questions": ["완료된 분석"]})), 2)
+        assert reached_commit.is_set()
+        await blocker.rollback()
+    monkeypatch.setattr(AnalysisBudget, "finish", original)
+    result = await analyze(r, Scripted())
+    assert result.analysis.resumed and result.open_questions == ["완료된 분석"]
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        row = await owner.snapshot()
+        assert row["models"] == 1 and row["consumed_ms"] >= 120000

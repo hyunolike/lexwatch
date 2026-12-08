@@ -1,8 +1,6 @@
 """One durable step per model decision, read-only tool, verification or repair."""
 
 import json
-import re
-from urllib.parse import unquote
 import time
 from functools import wraps
 from typing import TypedDict
@@ -14,6 +12,7 @@ from app.agent.budget import BudgetExhausted
 from app.agent.evidence import canonical_id
 from app.agent.hooks import observe_attempts
 from app.agent.models import AnalysisInfo
+from app.agent.privacy import unsafe_data
 from app.agent.prompts import ANALYZE_SYSTEM
 from app.agent.tools import TOOL_SCHEMAS, Tools
 from app.agent.validation import evidence_index, validate_citations, verify_memo
@@ -46,17 +45,6 @@ def initial_state():
 
 def size(value):
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
-
-
-_CREDENTIAL = re.compile(
-    r"[?&](?:oc|api[_-]?key|access[_-]?token|token|authorization)=[^&\s]|https?://[^\s/]+:[^\s/]+@|"
-    r"authorization\s*:\s*(?:basic|bearer)\s+\S",
-    re.I,
-)
-
-
-def unsafe_data(value):
-    return _CREDENTIAL.search(unquote(json.dumps(value, ensure_ascii=False))) is not None
 
 
 def hold(reason, problems=None):

@@ -193,3 +193,27 @@ async def test_oversized_tool_output_holds_without_using_partial_evidence(monkey
     result, _ = await invoke(req(), Scripted(tc("get_article", law_id="001872", article_no="50")))
     assert result.analysis.termination_reason == "CONTEXT_BUDGET_EXCEEDED" and not result.memo
     assert result.new_evidence == []
+
+
+@pytest.mark.parametrize(
+    ("env_name", "secret", "text"),
+    [
+        ("NVIDIA_API_KEY", "synthetic-quotemark-key", "확인할 값 synthetic-quotemark-key"),
+        ("LAW_OC", "SYNTH_OC", "확인할 값 SYNTH_OC"),
+        ("AI_TOKEN", "synthetic-token", '인증정보 {"authorization":"sample-value"}'),
+    ],
+)
+async def test_graph_node_prevents_private_model_text_entering_state(monkeypatch, env_name, secret, text):
+    monkeypatch.setenv(env_name, secret)
+    result, _ = await invoke(req(), Scripted({"memo": [], "open_questions": [text]}))
+    assert result.analysis.termination_reason == "UNSAFE_SOURCE_DATA"
+    assert text not in result.model_dump_json()
+
+
+@pytest.mark.parametrize("unexpected", [{"NVIDIA_API_KEY": "unconfigured-test-value"}, b"opaque state"])
+def test_storage_gate_rejects_structured_provider_credentials_and_non_json(unexpected):
+    from app.agent.privacy import require_public
+    from app.errors import AnalysisError
+
+    with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+        require_public(unexpected)

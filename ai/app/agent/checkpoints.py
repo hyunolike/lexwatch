@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from app.agent import budget
+from app.agent.privacy import require_public
 from app.errors import AnalysisError
 
 OPTIONS = dict(
@@ -29,9 +30,15 @@ class GuardedSaver(AsyncPostgresSaver):
         async with self.owner.transaction() as (cursor, _):
             yield cursor
 
+    async def aput(self, config, checkpoint, metadata, new_versions):
+        require_public(checkpoint["channel_values"])
+        require_public(metadata)
+        return await super().aput(config, checkpoint, metadata, new_versions)
+
     async def aput_writes(self, config, writes, task_id, task_path=""):
         # LangGraph persists exception reprs by default. Never serialize upstream payloads.
         safe = [(key, "ANALYSIS_INTERRUPTED" if key == "__error__" else value) for key, value in writes]
+        require_public(safe)
         await super().aput_writes(config, safe, task_id, task_path)
 
 
@@ -42,40 +49,50 @@ class PostgresStore:
 
     @asynccontextmanager
     async def owner(self, analysis_id, fingerprint, version):
+        require_public(analysis_id)
         async with await psycopg.AsyncConnection.connect(self.dsn, **OPTIONS) as lock:
             cur = await lock.execute(
                 "SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired", (analysis_id,)
             )
             if not (await cur.fetchone())["acquired"]:
                 raise AnalysisError("ANALYSIS_BUSY")
-            async with self.pool.connection() as conn, conn.transaction():
-                await conn.execute(
-                    """INSERT INTO analyses(analysis_id,input_hash,graph_version) VALUES (%s,%s,%s)
-                                      ON CONFLICT DO NOTHING""",
-                    (analysis_id, fingerprint, version),
-                )
-                cur = await conn.execute(
-                    """SELECT *, now() >= created_at + interval '24 hours' AS expired
-                                            FROM analyses WHERE analysis_id=%s FOR UPDATE""",
-                    (analysis_id,),
-                )
-                row = await cur.fetchone()
-                if row["input_hash"] != fingerprint:
-                    raise AnalysisError("ANALYSIS_INPUT_MISMATCH", 409)
-                await budget.check_lock(cur, lock.info.backend_pid, analysis_id)
-                same_version = row["graph_version"] == version
-                cached = same_version and row["result"] is not None
-                reserved = (
-                    0 if cached or row["expired"] else min(budget.SLICE_MS, budget.TOTAL_MS - row["consumed_ms"])
-                )
-                resumed = row["generation"] > 0
-                row["generation"] += 1
-                await conn.execute(
-                    """UPDATE analyses SET generation=%s, consumed_ms=consumed_ms+%s,
-                      version_restarted=(version_restarted OR graph_version<>%s), graph_version=%s, result=CASE WHEN graph_version=%s THEN result ELSE NULL END
-                      WHERE analysis_id=%s""",
-                    (row["generation"], reserved, version, version, version, analysis_id),
-                )
+            try:
+                async with lock.transaction():
+                    await lock.execute(
+                        """INSERT INTO analyses(analysis_id,input_hash,graph_version) VALUES (%s,%s,%s)
+                                          ON CONFLICT DO NOTHING""",
+                        (analysis_id, fingerprint, version),
+                    )
+                    cur = await lock.execute(
+                        """SELECT *, now() >= created_at + interval '24 hours' AS expired
+                                                FROM analyses WHERE analysis_id=%s FOR UPDATE""",
+                        (analysis_id,),
+                    )
+                    row = await cur.fetchone()
+                    if row["input_hash"] != fingerprint:
+                        raise AnalysisError("ANALYSIS_INPUT_MISMATCH", 409)
+                    same_version = row["graph_version"] == version
+                    if not same_version:
+                        # Version transitions clear only the destination thread, atomically with the ID-level claim.
+                        await AsyncPostgresSaver(lock).adelete_thread(f"{version}:{analysis_id}:{fingerprint}")
+                    cached = same_version and row["result"] is not None
+                    reserved = (
+                        0
+                        if cached or row["expired"]
+                        else min(budget.SLICE_MS, budget.TOTAL_MS - row["consumed_ms"])
+                    )
+                    resumed = row["generation"] > 0
+                    row["generation"] += 1
+                    await lock.execute(
+                        """UPDATE analyses SET generation=%s, consumed_ms=consumed_ms+%s,
+                          version_restarted=(version_restarted OR graph_version<>%s), graph_version=%s, result=CASE WHEN graph_version=%s THEN result ELSE NULL END
+                          WHERE analysis_id=%s""",
+                        (row["generation"], reserved, version, version, version, analysis_id),
+                    )
+            except psycopg.OperationalError:
+                if lock.closed:
+                    raise AnalysisError("ANALYSIS_LOCK_LOST") from None
+                raise
             owner = budget.AnalysisBudget(self.pool, lock.info.backend_pid, row, version, reserved, resumed)
             owner.saver = GuardedSaver(owner)
             owner.lock = lock

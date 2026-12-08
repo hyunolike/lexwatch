@@ -8,6 +8,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from app.agent.models import UsageEvent
+from app.agent.privacy import require_public
 from app.errors import AnalysisError
 
 LIMITS = {"tools": 8, "http": 12, "models": 6, "providers": 12, "repairs": 1}
@@ -68,6 +69,8 @@ class AnalysisBudget:
             return row
 
     async def reserve(self, kind, event: UsageEvent | None = None):
+        if event is not None:
+            require_public(event.model_dump())
         limit = LIMITS[kind]
         async with self.transaction() as (cur, row):
             count = row[kind]
@@ -101,6 +104,7 @@ class AnalysisBudget:
         return min(self.reserved_ms, max(0, round((time.monotonic() - self.started) * 1000)))
 
     async def finish(self, result, elapsed_ms):
+        require_public(result)
         async with self.transaction() as (cur, _):
             refund = self.reserved_ms - min(self.reserved_ms, max(0, elapsed_ms))
             await cur.execute(

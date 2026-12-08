@@ -20,6 +20,11 @@ from app.providers.llm.factory import get_llm
 from app.providers.llm.mock import MockLLMProvider
 
 GRAPH_VERSION = "v1"
+REQUEST_TIMEOUT_S = 120.0
+# Keep a bounded window for writing a retry decision, then cancelling an unresponsive DB operation.
+SETTLEMENT_S = 0.5
+CANCELLATION_S = 0.5
+_cleaning_up: set[asyncio.Task] = set()
 store: PostgresStore | None = None
 
 
@@ -83,8 +88,9 @@ async def _execute(req, llm, owner, request_deadline):
             ):
                 raise
             timed_out = isinstance(error, TimeoutError) or error.code == "ANALYSIS_SLICE_EXHAUSTED"
-            # A slice deadline consumes its reservation. Other retriable failures refund unused time.
-            elapsed = owner.reserved_ms if timed_out else owner.elapsed()
+            # Providers can return LLM_TIMEOUT early when another retry will not fit.
+            expired_slice = timed_out and time.monotonic() >= deadline
+            elapsed = owner.reserved_ms if expired_slice else owner.elapsed()
             row = await owner.snapshot()
             exhausted = next((k for k in ("models", "providers") if row[k] >= budget.LIMITS[k]), None)
             if row["consumed_ms"] - owner.reserved_ms + elapsed < budget.TOTAL_MS and not exhausted:
@@ -99,8 +105,36 @@ async def _execute(req, llm, owner, request_deadline):
     return result
 
 
+async def _owned_analysis(current_store, req, llm, request_deadline):
+    try:
+        async with current_store.owner(req.analysis_id, req.input_fingerprint, GRAPH_VERSION) as owner:
+            monitor = asyncio.create_task(_watch_lock(owner))
+            execution = asyncio.create_task(_execute(req, llm, owner, request_deadline))
+            try:
+                done, _ = await asyncio.wait([monitor, execution], return_when=asyncio.FIRST_COMPLETED)
+                if monitor in done:
+                    await monitor
+                return await execution
+            except asyncio.CancelledError:
+                # Fence any late graph write even if a driver takes longer than the HTTP deadline to cancel.
+                await owner.lock.close()
+                raise
+            finally:
+                for task in (monitor, execution):
+                    task.cancel()
+                await asyncio.gather(monitor, execution, return_exceptions=True)
+    except (psycopg.Error, PoolTimeout):
+        raise AnalysisError("ANALYSIS_STORAGE") from None
+
+
+def _discard_cancelled(task):
+    _cleaning_up.discard(task)
+    if not task.cancelled():
+        task.exception()
+
+
 async def run_analysis(req: AnalyzeRequest, llm: LLMProvider | None = None) -> AnalyzeResponse:
-    request_deadline = time.monotonic() + 120
+    request_deadline = time.monotonic() + REQUEST_TIMEOUT_S
     llm = llm or get_llm()
     if isinstance(llm, MockLLMProvider):
         from app.agent.loop import analyze
@@ -117,18 +151,22 @@ async def run_analysis(req: AnalyzeRequest, llm: LLMProvider | None = None) -> A
         raise AnalysisError("ANALYSIS_INPUT_MISMATCH", 409)
     if store is None:
         raise AnalysisError("ANALYSIS_STORAGE")
+    cleanup = min(CANCELLATION_S, REQUEST_TIMEOUT_S / 10)
+    settlement = min(SETTLEMENT_S, REQUEST_TIMEOUT_S / 10)
+    work_deadline = request_deadline - cleanup
+    execution = asyncio.create_task(_owned_analysis(store, req, llm, work_deadline - settlement))
     try:
-        async with store.owner(req.analysis_id, req.input_fingerprint, GRAPH_VERSION) as owner:
-            monitor = asyncio.create_task(_watch_lock(owner))
-            execution = asyncio.create_task(_execute(req, llm, owner, request_deadline))
-            try:
-                done, _ = await asyncio.wait([monitor, execution], return_when=asyncio.FIRST_COMPLETED)
-                if monitor in done:
-                    await monitor
-                return await execution
-            finally:
-                for task in (monitor, execution):
-                    task.cancel()
-                await asyncio.gather(monitor, execution, return_exceptions=True)
-    except (psycopg.Error, PoolTimeout):
-        raise AnalysisError("ANALYSIS_STORAGE") from None
+        # Includes advisory lock acquisition, state recovery, ledger settlement and result commit.
+        async with asyncio.timeout_at(work_deadline):
+            return await asyncio.shield(execution)
+    except TimeoutError:
+        raise AnalysisError("ANALYSIS_SLICE_EXHAUSTED") from None
+    finally:
+        if not execution.done():
+            execution.cancel()
+            # A DB driver can wait on cancellation I/O. The request stops waiting at its absolute deadline.
+            _cleaning_up.add(execution)
+            execution.add_done_callback(_discard_cancelled)
+            remaining = min(cleanup, request_deadline - time.monotonic())
+            if remaining > 0:
+                await asyncio.wait([execution], timeout=remaining)
