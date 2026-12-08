@@ -872,6 +872,46 @@ namespace LexWatch.Api.Ai
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AnalysisInfo
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("runtime")]
+        public string Runtime { get; set; } = "langgraph";
+
+        [System.Text.Json.Serialization.JsonPropertyName("graph_version")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Graph_version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("version_restarted")]
+        public bool Version_restarted { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("resumed")]
+        public bool Resumed { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("termination_reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Termination_reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("checks")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.ICollection<SupportCheck> Checks { get; set; } = new System.Collections.ObjectModel.Collection<SupportCheck>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("usage")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.ICollection<UsageEvent> Usage { get; set; } = new System.Collections.ObjectModel.Collection<UsageEvent>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class AnalyzeRequest
     {
 
@@ -894,6 +934,15 @@ namespace LexWatch.Api.Ai
         [System.Text.Json.Serialization.JsonPropertyName("evidence")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.ICollection<Evidence> Evidence { get; set; } = new System.Collections.ObjectModel.Collection<Evidence>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("analysis_id")]
+        public string? Analysis_id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("input_fingerprint")]
+        public string? Input_fingerprint { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("graph_version")]
+        public string? Graph_version { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -934,6 +983,9 @@ namespace LexWatch.Api.Ai
         [System.Text.Json.Serialization.JsonPropertyName("provider")]
         [System.ComponentModel.DataAnnotations.Required]
         public ProviderInfo Provider { get; set; } = new ProviderInfo();
+
+        [System.Text.Json.Serialization.JsonPropertyName("analysis")]
+        public AnalysisInfo? Analysis { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1503,6 +1555,36 @@ namespace LexWatch.Api.Ai
 
     }
 
+    /// <summary>
+    /// A zero-based memo row's support judgment and its optional original quote.
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class SupportCheck
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("sentence_index")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int Sentence_index { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("verdict")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<SupportCheckVerdict>))]
+        public SupportCheckVerdict Verdict { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("evidence_id")]
+        public string? Evidence_id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("quote")]
+        [System.ComponentModel.DataAnnotations.StringLength(4000)]
+        public string? Quote { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(1000, MinimumLength = 1)]
+        public string Reason { get; set; } = default!;
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ToolCallRecord
     {
@@ -1525,6 +1607,48 @@ namespace LexWatch.Api.Ai
         [System.Text.Json.Serialization.JsonPropertyName("evidence_ids")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.ICollection<string> Evidence_ids { get; set; } = new System.Collections.ObjectModel.Collection<string>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class UsageEvent
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("node")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Node { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("provider")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Provider { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("outcome")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Outcome { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("resumed")]
+        public bool Resumed { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("elapsed_ms")]
+        public int? Elapsed_ms { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("prompt_tokens")]
+        public int? Prompt_tokens { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("completion_tokens")]
+        public int? Completion_tokens { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("total_tokens")]
+        public int? Total_tokens { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1649,6 +1773,24 @@ namespace LexWatch.Api.Ai
         [System.Runtime.Serialization.EnumMember(Value = @"fallback")]
         [System.Text.Json.Serialization.JsonStringEnumMemberName("fallback")]
         Fallback = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum SupportCheckVerdict
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"supported")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("supported")]
+        Supported = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"unsupported")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("unsupported")]
+        Unsupported = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"uncertain")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("uncertain")]
+        Uncertain = 2,
 
     }
 

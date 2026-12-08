@@ -159,7 +159,7 @@ def _flatten_whitespace(text: str) -> str:
 
 async def verify_memo(
     memo: Sequence[MemoSentence], evidence: Iterable[Evidence], llm: LLMProvider, deadline: float,
-    *, law: LawSummary | None = None,
+    *, law: LawSummary | None = None, propagate_timeout: bool = False,
 ) -> list[SupportCheck]:
     if not memo:
         return []
@@ -192,6 +192,8 @@ async def verify_memo(
     }
     remaining = deadline - time.monotonic()
     if remaining <= 0:
+        if propagate_timeout:
+            raise TimeoutError
         return unavailable(_NO_TIME)
     try:
         async with asyncio.timeout(remaining):
@@ -201,11 +203,13 @@ async def verify_memo(
                 response_format=_FORMAT, deadline=deadline,
             )
     except TimeoutError:
+        if propagate_timeout:
+            raise
         return unavailable(_NO_TIME)
     except OutputInvalid:
         return unavailable(_BAD_OUTPUT)
     except LLMError as error:
-        if error.code == "LLM_TIMEOUT":
+        if error.code == "LLM_TIMEOUT" and not propagate_timeout:
             return unavailable(_NO_TIME)
         raise
 

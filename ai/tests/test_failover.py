@@ -163,3 +163,24 @@ async def test_groq_drops_optional_tools_and_keeps_json_format():
     await g.chat(MSG, tools=OptionalTools([tool]), response_format=fmt)
     await g.chat(MSG, tools=[tool], response_format=fmt)  # 분석 단계의 필수 도구는 그대로 보낸다(동작 변경 없음)
     assert seen == [(False, True), (True, True)]
+
+
+async def test_attempt_storage_failure_aborts_before_failover_or_http_send():
+    from app.errors import AnalysisError
+    from app.providers.llm.base import attempt_observer
+    sends=[]
+    def handler(request):
+        sends.append(request.url.host)
+        return httpx.Response(503)
+    class BrokenLedger:
+        async def start(self,provider):
+            raise AnalysisError("ANALYSIS_STORAGE")
+    opts={"transport":httpx.MockTransport(handler),"max_retries":0}
+    llm=FailoverLLM([NvidiaNimProvider("test","https://first.test","m",**opts),GroqProvider("test",**opts)])
+    token=attempt_observer.set(BrokenLedger())
+    try:
+        with pytest.raises(AnalysisError,match="ANALYSIS_STORAGE"):
+            await llm.chat(MSG)
+    finally:
+        attempt_observer.reset(token)
+    assert sends==[]

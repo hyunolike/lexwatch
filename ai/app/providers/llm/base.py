@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from app.schemas import ProviderInfo
 
@@ -63,3 +64,12 @@ class OptionalTools(list):
 
     Providers that cannot combine tools with a JSON response format (Groq) drop these tools and keep the format.
     """
+
+
+# Bound only during graph analysis. Adapter retries and failover run in the same task context.
+class AttemptObserver(Protocol):
+    async def start(self, provider: str) -> int: ...
+    async def finish(self, index: int, outcome: str, elapsed_ms: int, usage: dict) -> None: ...
+
+
+attempt_observer: ContextVar[AttemptObserver | None] = ContextVar("attempt_observer", default=None)

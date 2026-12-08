@@ -220,6 +220,56 @@
   },
   "components": {
     "schemas": {
+      "AnalysisInfo": {
+        "properties": {
+          "runtime": {
+            "type": "string",
+            "const": "langgraph",
+            "title": "Runtime",
+            "default": "langgraph"
+          },
+          "graph_version": {
+            "type": "string",
+            "title": "Graph Version"
+          },
+          "version_restarted": {
+            "type": "boolean",
+            "title": "Version Restarted",
+            "default": false
+          },
+          "resumed": {
+            "type": "boolean",
+            "title": "Resumed"
+          },
+          "termination_reason": {
+            "type": "string",
+            "title": "Termination Reason"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SupportCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageEvent"
+            },
+            "type": "array",
+            "title": "Usage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "graph_version",
+          "resumed",
+          "termination_reason",
+          "checks",
+          "usage"
+        ],
+        "title": "AnalysisInfo"
+      },
       "AnalyzeRequest": {
         "properties": {
           "run_id": {
@@ -243,6 +293,21 @@
             },
             "type": "array",
             "title": "Evidence"
+          },
+          "analysis_id": {
+            "type": "string",
+            "title": "Analysis Id",
+            "nullable": true
+          },
+          "input_fingerprint": {
+            "type": "string",
+            "title": "Input Fingerprint",
+            "nullable": true
+          },
+          "graph_version": {
+            "type": "string",
+            "title": "Graph Version",
+            "nullable": true
           }
         },
         "type": "object",
@@ -295,6 +360,14 @@
           },
           "provider": {
             "$ref": "#/components/schemas/ProviderInfo"
+          },
+          "analysis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisInfo"
+              }
+            ],
+            "nullable": true
           }
         },
         "type": "object",
@@ -878,6 +951,50 @@
         ],
         "title": "ReviewChatResponse"
       },
+      "SupportCheck": {
+        "properties": {
+          "sentence_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sentence Index"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "unsupported",
+              "uncertain"
+            ],
+            "title": "Verdict"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id",
+            "nullable": true
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Quote",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sentence_index",
+          "verdict",
+          "reason"
+        ],
+        "title": "SupportCheck",
+        "description": "A zero-based memo row's support judgment and its optional original quote."
+      },
       "ToolCallRecord": {
         "properties": {
           "seq": {
@@ -914,6 +1031,54 @@
           "evidence_ids"
         ],
         "title": "ToolCallRecord"
+      },
+      "UsageEvent": {
+        "properties": {
+          "node": {
+            "type": "string",
+            "title": "Node"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "resumed": {
+            "type": "boolean",
+            "title": "Resumed"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms",
+            "nullable": true
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "title": "Prompt Tokens",
+            "nullable": true
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "title": "Completion Tokens",
+            "nullable": true
+          },
+          "total_tokens": {
+            "type": "integer",
+            "title": "Total Tokens",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "node",
+          "provider",
+          "outcome",
+          "resumed"
+        ],
+        "title": "UsageEvent"
       },
       "ValidationError": {
         "properties": {

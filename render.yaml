@@ -53,5 +53,8 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # langgraph 활성화 시 초기화된 DB의 AGENT_CHECKPOINT_DSN을 별도 설정한다.
+      - key: AGENT_RUNTIME
+        value: legacy
       - key: LLM_PROVIDER
         value: auto

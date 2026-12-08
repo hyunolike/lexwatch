@@ -1,7 +1,93 @@
 {
   "normalization": [
-    {"input": "가\r\n나  \r\n", "normalized": "가\n나\n"},
-    {"input": "가\n😀", "normalized": "가\n😀"}
+    {
+      "input": "가\r\n나  \r\n",
+      "normalized": "가\n나\n"
+    },
+    {
+      "input": "가\n😀",
+      "normalized": "가\n😀"
+    }
   ],
-  "fingerprint": []
+  "fingerprint": [
+    {
+      "request": {
+        "run_id": "r",
+        "group_code": "g",
+        "interest_text": "",
+        "law": {
+          "law_id": "1",
+          "name": "법",
+          "promulgation_date": "2026-01-01",
+          "summary": "가😀\n\u0001"
+        },
+        "evidence": [],
+        "analysis_id": "step-1",
+        "input_fingerprint": "snapshot-metadata",
+        "graph_version": "v0"
+      },
+      "canonical": "{\"evidence\":[],\"group_code\":\"g\",\"interest_text\":\"\",\"law\":{\"effective_date\":null,\"law_id\":\"1\",\"mst\":null,\"name\":\"\\ubc95\",\"promulgation_date\":\"2026-01-01\",\"summary\":\"\\uac00\\ud83d\\ude00\\n\\u0001\"},\"run_id\":\"r\"}",
+      "sha256": "154d195859661f2cd5be2579a71331a4c6996c4497195dc7bfadb7e61b341521"
+    },
+    {
+      "request": {
+        "run_id": "r",
+        "group_code": "g",
+        "interest_text": "",
+        "law": {
+          "law_id": "1",
+          "name": "법",
+          "promulgation_date": "2026-01-01",
+          "summary": "가😀\n\u0001"
+        },
+        "evidence": [
+          {
+            "id": "a",
+            "kind": "law",
+            "title": "",
+            "body": "a",
+            "fetched_at": "2026-01-02T01:00:02.123789+09:00"
+          },
+          {
+            "id": "b",
+            "kind": "law",
+            "title": "",
+            "body": "b"
+          }
+        ]
+      },
+      "canonical": "{\"evidence\":[{\"body\":\"a\",\"body_sha256\":null,\"content_level\":\"legacy\",\"effective_date\":null,\"fetched_at\":\"2026-01-01T16:00:02.123Z\",\"id\":\"a\",\"kind\":\"law\",\"passages\":[],\"source_id\":null,\"source_mst\":null,\"source_sha256\":null,\"source_url\":null,\"title\":\"\",\"truncated\":false},{\"body\":\"b\",\"body_sha256\":null,\"content_level\":\"legacy\",\"effective_date\":null,\"fetched_at\":null,\"id\":\"b\",\"kind\":\"law\",\"passages\":[],\"source_id\":null,\"source_mst\":null,\"source_sha256\":null,\"source_url\":null,\"title\":\"\",\"truncated\":false}],\"group_code\":\"g\",\"interest_text\":\"\",\"law\":{\"effective_date\":null,\"law_id\":\"1\",\"mst\":null,\"name\":\"\\ubc95\",\"promulgation_date\":\"2026-01-01\",\"summary\":\"\\uac00\\ud83d\\ude00\\n\\u0001\"},\"run_id\":\"r\"}",
+      "sha256": "4b0508f9d140d1dd9c63a8ab1adbb04addef862e880f05da2b7e8d611d50df6d"
+    },
+    {
+      "request": {
+        "run_id": "r",
+        "group_code": "g",
+        "interest_text": "",
+        "law": {
+          "law_id": "1",
+          "name": "법",
+          "promulgation_date": "2026-01-01",
+          "summary": "가😀\n\u0001"
+        },
+        "evidence": [
+          {
+            "id": "b",
+            "kind": "law",
+            "title": "",
+            "body": "b"
+          },
+          {
+            "id": "a",
+            "kind": "law",
+            "title": "",
+            "body": "a",
+            "fetched_at": "2026-01-02T01:00:02.123789+09:00"
+          }
+        ]
+      },
+      "canonical": "{\"evidence\":[{\"body\":\"b\",\"body_sha256\":null,\"content_level\":\"legacy\",\"effective_date\":null,\"fetched_at\":null,\"id\":\"b\",\"kind\":\"law\",\"passages\":[],\"source_id\":null,\"source_mst\":null,\"source_sha256\":null,\"source_url\":null,\"title\":\"\",\"truncated\":false},{\"body\":\"a\",\"body_sha256\":null,\"content_level\":\"legacy\",\"effective_date\":null,\"fetched_at\":\"2026-01-01T16:00:02.123Z\",\"id\":\"a\",\"kind\":\"law\",\"passages\":[],\"source_id\":null,\"source_mst\":null,\"source_sha256\":null,\"source_url\":null,\"title\":\"\",\"truncated\":false}],\"group_code\":\"g\",\"interest_text\":\"\",\"law\":{\"effective_date\":null,\"law_id\":\"1\",\"mst\":null,\"name\":\"\\ubc95\",\"promulgation_date\":\"2026-01-01\",\"summary\":\"\\uac00\\ud83d\\ude00\\n\\u0001\"},\"run_id\":\"r\"}",
+      "sha256": "d263f192f4259ff6a9f3f3c8bb47a2cc78a817dc30545738959d4dd6a47f7df9"
+    }
+  ]
 }

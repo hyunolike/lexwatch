@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from app.agent.loop import AnalyzeRequest, AnalyzeResponse, analyze
+from app.agent.runtime import lifespan
 from app.auth import TokenAuthMiddleware, configured_token
 from app.classify import ClassifyRequest, ClassifyResponse, classify
 from app.critique.judge import CritiqueRequest, CritiqueResponse, critique
@@ -23,7 +26,7 @@ configure_logging()
 
 # 토큰을 건 배포에서는 문서 경로를 열지 않는다. 계약 생성은 app.openapi()를 직접 부르므로 영향이 없다.
 _docs = {} if not configured_token() else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-app = FastAPI(title="LexWatch AI", **_docs)
+app = FastAPI(title="LexWatch AI", lifespan=lifespan, **_docs)
 app.add_middleware(TokenAuthMiddleware)
 app.add_middleware(TraceContextMiddleware)  # 바깥쪽: 거절된 요청도 접근 로그에 남는다
 register_handlers(app)
@@ -48,8 +51,19 @@ async def classify_endpoint(req: ClassifyRequest) -> ClassifyResponse:
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, operation_id="analyze")
-async def analyze_endpoint(req: AnalyzeRequest) -> AnalyzeResponse:
-    return await analyze(req)
+async def analyze_endpoint(req: AnalyzeRequest, request: Request) -> AnalyzeResponse:
+    if os.getenv("AGENT_RUNTIME") != "langgraph":
+        return await analyze(req)
+    task = asyncio.create_task(analyze(req))
+    try:
+        while not task.done():
+            await asyncio.wait([task], timeout=0.2)
+            if not task.done() and await request.is_disconnected():
+                task.cancel()
+        return await task
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 @app.post("/critique", response_model=CritiqueResponse, operation_id="critique")

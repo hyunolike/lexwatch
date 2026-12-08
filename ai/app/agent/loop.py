@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 from typing import Any, Literal
@@ -9,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ValidationError
 
 from app.agent.evidence import canonical_id, evidence_text
+from app.agent.models import AnalysisInfo
 from app.agent.prompts import ANALYZE_SYSTEM
 from app.agent.tools import EMPTY_EVIDENCE_ERROR, TOOL_NAMES, TOOL_SCHEMAS, Tools, clip
 from app.agent.validation import citation_problem, evidence_index, validate_citations
@@ -35,6 +37,9 @@ class AnalyzeRequest(BaseModel):
     interest_text: str
     law: LawSummary
     evidence: list[Evidence]
+    analysis_id: str | None = None
+    input_fingerprint: str | None = None
+    graph_version: str | None = None
 
 
 class ToolCallRecord(BaseModel):
@@ -52,6 +57,7 @@ class AnalyzeResponse(BaseModel):
     tool_calls: list[ToolCallRecord]
     new_evidence: list[Evidence]
     provider: ProviderInfo
+    analysis: AnalysisInfo | None = None
 
 
 class _Final(BaseModel):
@@ -138,6 +144,9 @@ def _insufficient(
 
 async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> AnalyzeResponse:
     llm = llm or get_llm()
+    if os.getenv("AGENT_RUNTIME", "legacy") == "langgraph" and not isinstance(llm, MockLLMProvider):
+        from app.agent.runtime import run_analysis
+        return await run_analysis(req, llm)
     keyless = isinstance(llm, MockLLMProvider)
     provider = KEYLESS_PROVIDER if keyless else llm.info
     try:

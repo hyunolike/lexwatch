@@ -28,3 +28,24 @@ class SupportCheck(BaseModel):
         if self.verdict == "supported" and self.quote is None:
             raise ValueError("supported requires an evidence quote")
         return self
+
+
+class UsageEvent(BaseModel):
+    node: str
+    provider: str
+    outcome: str
+    resumed: bool
+    elapsed_ms: int | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+
+
+class AnalysisInfo(BaseModel):
+    runtime: Literal["langgraph"] = "langgraph"
+    graph_version: str
+    version_restarted: bool = False
+    resumed: bool
+    termination_reason: str
+    checks: list[SupportCheck]
+    usage: list[UsageEvent]
