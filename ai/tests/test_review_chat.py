@@ -121,10 +121,10 @@ async def test_tool_evidence_citable_only_for_same_law(monkeypatch):
                 return LLMResponse(content=None, provider=self.info, tool_calls=[ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"})])
             return await super().chat(messages, tools, response_format, deadline)
 
-    ev = [Evidence(id="law:001872:23", kind="law", title="근로기준법 제23조", body="해고 제한")]
-    llm = Tooling({"answer": "근로시간이에요.", "citations": ["law:001872:50", "law:999999:1"]})
+    ev = [Evidence(id="law:001872:제23조", kind="law", title="근로기준법 제23조", body="해고 제한")]
+    llm = Tooling({"answer": "근로시간이에요.", "citations": ["law:001872:제50조", "law:999999:1"]})
     r = await review_chat(ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=ev), llm=llm)
-    assert r.citations == ["law:001872:50"] and not r.refused
+    assert r.citations == ["law:001872:제50조"] and not r.refused
 
 
 async def test_rail_refusal_is_labelled_as_rule_not_model():

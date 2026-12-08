@@ -1172,6 +1172,67 @@ namespace LexWatch.Api.Ai
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public string Body { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("source_url")]
+        public string? Source_url { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source_id")]
+        public string? Source_id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source_mst")]
+        public string? Source_mst { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("effective_date")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset? Effective_date { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fetched_at")]
+        public System.DateTimeOffset? Fetched_at { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("body_sha256")]
+        public string? Body_sha256 { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source_sha256")]
+        public string? Source_sha256 { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("content_level")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<EvidenceContent_level>))]
+        public EvidenceContent_level Content_level { get; set; } = LexWatch.Api.Ai.EvidenceContent_level.Legacy;
+
+        [System.Text.Json.Serialization.JsonPropertyName("truncated")]
+        public bool Truncated { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("passages")]
+        [System.ComponentModel.DataAnnotations.MaxLength(2)]
+        public System.Collections.Generic.ICollection<EvidencePassage> Passages { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class EvidencePassage
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("text")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(4000)]
+        public string Text { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("body_sha256")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Body_sha256 { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source_sha256")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Source_sha256 { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1545,6 +1606,24 @@ namespace LexWatch.Api.Ai
         [System.Runtime.Serialization.EnumMember(Value = @"passage")]
         [System.Text.Json.Serialization.JsonStringEnumMemberName("passage")]
         Passage = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EvidenceContent_level
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"source_text")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("source_text")]
+        Source_text = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"discovery")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("discovery")]
+        Discovery = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"legacy")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("legacy")]
+        Legacy = 2,
 
     }
 

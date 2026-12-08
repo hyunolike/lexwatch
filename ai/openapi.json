@@ -526,6 +526,66 @@
           "body": {
             "type": "string",
             "title": "Body"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "nullable": true
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id",
+            "nullable": true
+          },
+          "source_mst": {
+            "type": "string",
+            "title": "Source Mst",
+            "nullable": true
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective Date",
+            "nullable": true
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At",
+            "nullable": true
+          },
+          "body_sha256": {
+            "type": "string",
+            "title": "Body Sha256",
+            "nullable": true
+          },
+          "source_sha256": {
+            "type": "string",
+            "title": "Source Sha256",
+            "nullable": true
+          },
+          "content_level": {
+            "type": "string",
+            "enum": [
+              "source_text",
+              "discovery",
+              "legacy"
+            ],
+            "title": "Content Level",
+            "default": "legacy"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "default": false
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePassage"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Passages"
           }
         },
         "type": "object",
@@ -536,6 +596,30 @@
           "body"
         ],
         "title": "Evidence"
+      },
+      "EvidencePassage": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Text"
+          },
+          "body_sha256": {
+            "type": "string",
+            "title": "Body Sha256"
+          },
+          "source_sha256": {
+            "type": "string",
+            "title": "Source Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "body_sha256",
+          "source_sha256"
+        ],
+        "title": "EvidencePassage"
       },
       "Finding": {
         "properties": {

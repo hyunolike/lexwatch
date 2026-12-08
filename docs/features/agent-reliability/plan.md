@@ -1,6 +1,6 @@
 # Agent Reliability Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Native Tasks 1–2 used superpowers:executing-plans; remaining tasks use superpowers:subagent-driven-development with one implementer at a time and independent task reviews. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 실제 원문과 버전을 확인한 초안을 만들고 중단된 Python 분석을 영속 상태에서 재개한다.
 

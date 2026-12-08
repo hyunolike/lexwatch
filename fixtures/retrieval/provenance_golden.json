@@ -1,0 +1,7 @@
+{
+  "normalization": [
+    {"input": "가\r\n나  \r\n", "normalized": "가\n나\n"},
+    {"input": "가\n😀", "normalized": "가\n😀"}
+  ],
+  "fingerprint": []
+}
