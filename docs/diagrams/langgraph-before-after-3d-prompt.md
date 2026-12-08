@@ -1,6 +1,6 @@
 # LangGraph 도입 전후 3D 비교 이미지
 
-README에서 채용담당자는 복구 방식의 변화를 먼저 보고, 실무진은 아래 비교표와 기술 흐름도로 구현 범위를 확인하도록 만든 개요 그림입니다. 내장 `image_gen` 도구로 생성했으며, 원본 결과를 별도 합성 없이 저장합니다.
+분석이 중단된 뒤의 복구 방식과 구현 범위를 보여 주는 개요 그림입니다. 내장 `image_gen` 도구로 생성했으며, 원본 결과를 별도 합성 없이 저장합니다.
 
 - 이미지: [3D 비교 그림](../images/langgraph-before-after-3d.png)
 - 기술 흐름도: [SVG](langgraph-before-after.svg) / [Mermaid](langgraph-before-after.mmd)
