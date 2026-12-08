@@ -19,6 +19,12 @@ OPTIONS = dict(
 )
 
 
+async def configure_session(conn):
+    # Supabase's session pooler can ignore libpq startup options.
+    # Issue SQL on each physical connection before any unqualified table access.
+    await conn.execute("SET search_path TO agent_runtime")
+
+
 class GuardedSaver(AsyncPostgresSaver):
     """Pinned saver uses _cursor for both aput and aput_writes. Fence the actual SQL."""
 
@@ -54,16 +60,22 @@ class GuardedSaver(AsyncPostgresSaver):
 class PostgresStore:
     def __init__(self, dsn):
         self.dsn = dsn
-        self.pool = AsyncConnectionPool(dsn, min_size=0, max_size=2, open=False, kwargs=OPTIONS, timeout=5)
+        self.pool = AsyncConnectionPool(
+            dsn, min_size=0, max_size=2, open=False, kwargs=OPTIONS,
+            configure=configure_session, timeout=5,
+        )
 
     @asynccontextmanager
     async def owner(self, analysis_id, fingerprint, version):
         require_public(analysis_id)
         async with await psycopg.AsyncConnection.connect(self.dsn, **OPTIONS) as lock:
+            await configure_session(lock)
             cur = await lock.execute(
-                "SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired", (analysis_id,)
+                "SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired, pg_backend_pid() AS pid",
+                (analysis_id,),
             )
-            if not (await cur.fetchone())["acquired"]:
+            claim = await cur.fetchone()
+            if not claim["acquired"]:
                 raise AnalysisError("ANALYSIS_BUSY")
             try:
                 async with lock.transaction():
@@ -102,7 +114,8 @@ class PostgresStore:
                 if lock.closed:
                     raise AnalysisError("ANALYSIS_LOCK_LOST") from None
                 raise
-            owner = budget.AnalysisBudget(self.pool, lock.info.backend_pid, row, version, reserved, resumed)
+            # A pooler's protocol BackendKeyData PID may be synthetic. Fence the SQL session.
+            owner = budget.AnalysisBudget(self.pool, claim["pid"], row, version, reserved, resumed)
             owner.saver = GuardedSaver(owner)
             owner.lock = lock
             yield owner
