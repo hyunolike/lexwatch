@@ -4,6 +4,7 @@
 
 ## 이전 README
 
+- [2026-12-09 독자 구성 개편 전 보관본](README-before-audience-refresh-2026-12-09.md): `4779b6f` 시점의 전체 README. LangGraph 운영 전환과 3D 전후 비교 그림을 포함한다. 채용담당자와 실무진이 읽는 순서로 재구성하기 전의 설명을 보존했으며, 상대 링크만 보관 위치에 맞췄다.
 - [2026-12-08 개편 전 보관본](README-before-refresh-2026-12-08.md): `43d344f` 시점의 전체 README. 상대 링크만 보관 위치에 맞췄다. 기존 화면, 사용 가이드, 크리틱 20건 평가와 검색 36질의 평가, 초기 구현의 한계와 참고 자료를 포함한다.
 - [Git의 README 전체 변경 이력](https://github.com/hyunolike/lexwatch/commits/main/README.md): 보관 시점 전후의 원문을 커밋 단위로 확인한다.
 
