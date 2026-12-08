@@ -120,21 +120,22 @@ public class AnalysisSnapshotTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("v2", true)]
-    [InlineData("v2?OC=private", false)]
-    public async Task Stage_summary_records_safe_runtime_restart_metadata(string version, bool visible)
+    [InlineData("v2", true, "langgraph")]
+    [InlineData("v2?OC=private", false, "langgraph")]
+    [InlineData("deepagents-v1", true, "deepagents")]
+    public async Task Stage_summary_records_safe_runtime_restart_metadata(string version, bool visible, string runtime)
     {
         var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
         var group = await AiSeed.GroupAsync(pg, run.Id);
         var step = await AiSeed.StepAsync(pg, run.Id, "analyze", group.Id);
         using var ai = new AiStub();
         ai.Json("/analyze", 200, new { status = "ok", provider = AiStub.Provider(), memo = Array.Empty<object>(),
-            analysis = new { runtime = "langgraph", graph_version = version, resumed = true, version_restarted = true } });
+            analysis = new { runtime, graph_version = version, resumed = true, version_restarted = true } });
         await AiSeed.ExecuteAsync(pg, new AnalyzeStep(ai.Gateway(), TimeProvider.System), step.Id);
         await using var db = pg.CreateDb();
         var saved = await db.StepRuns.AsNoTracking().SingleAsync(s => s.Id == step.Id);
         var info = JsonDocument.Parse(saved.OutputJson!).RootElement.GetProperty("analysis");
-        Assert.Equal("langgraph", info.GetProperty("runtime").GetString());
+        Assert.Equal(runtime, info.GetProperty("runtime").GetString());
         Assert.True(info.GetProperty("resumed").GetBoolean());
         Assert.True(info.GetProperty("versionRestarted").GetBoolean());
         Assert.Equal(visible ? version : null, info.GetProperty("graphVersion").GetString());

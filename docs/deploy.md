@@ -118,7 +118,7 @@ Render AI  --PostgreSQL(선택, 세션 연결)--> Supabase (agent_runtime)
 | `GROQ_API_KEY` | Render AI | Groq 호출 키(무료 등급) | 비밀. Cloudflare 한도 초과나 장애 때 자동으로 넘어가는 예비 공급자. Groq 콘솔 Data Controls에서 보관 끄기(ZDR)를 켠다 |
 | `GROQ_MODEL` | Render AI | Groq 모델 | 기본 `openai/gpt-oss-120b` |
 | `LLM_PROVIDER`, `RETRIEVER_PROVIDER` | Render AI | `LLM_PROVIDER`: `auto`(기본, 값이 있는 NVIDIA → Cloudflare → Groq를 묶어 한도 초과·장애 시 다음으로, 없으면 대체 구현), `nvidia`, `cloudflare`, `groq`, `mock`. `RETRIEVER_PROVIDER`: `auto`, `lexical` | 키가 있어도 mock으로 데모하려면 지정 |
-| `AGENT_RUNTIME` | Render AI | Python 영향 분석 실행 모드 | 기본 `legacy`. 체크포인트 운영 조건을 확인한 뒤 `langgraph`로 전환 |
+| `AGENT_RUNTIME` | Render AI | Python 영향 분석 실행 모드 | 기본 `legacy`. 검증 후 `langgraph` 또는 `deepagents` 선택 |
 | `AGENT_CHECKPOINT_DSN` | Render AI, 관리 명령 | `agent_runtime` PostgreSQL 연결 | 직접 연결 또는 세션 풀러. 기본 비움. 활성화할 때만 Render 대시보드에 비밀로 추가 |
 | `NEXT_PUBLIC_API_BASE_URL` | Netlify 웹 | 브라우저가 부를 백엔드 주소 | **빌드 때 번들에 박힌다.** 바꾸면 재배포 |
 | `NEXT_PUBLIC_AI_WAKE_URL` | Netlify web(`netlify.toml`) | 브라우저가 잠든 AI를 직접 깨우는 주소(AI의 `/health`). API를 거친 요청으로는 깨지 않는다([chat-wake](features/chat-wake/spec.md)) | 빌드 때 박힌다. AI 주소를 바꾸면 `collect.yml`의 `AI_PUBLIC_URL`도 함께 바꾼다 |
@@ -138,6 +138,16 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 기본값은 `AGENT_RUNTIME=legacy`다. `langgraph`는 키를 사용하는 Python `/analyze`의 노드 재개를 담당한다. .NET Workflow는 업무 단계, 재시도, 초안 저장과 승인 상태를 계속 관리한다. 키 없는 분석과 검토 채팅은 체크포인트 저장소를 사용하지 않는다.
 
 2026-12-08 운영 Render AI는 `langgraph`로 전환했다. 아래 기본값과 절차는 새 환경 구성 및 롤백에도 사용한다. 전용 스키마와 제한된 역할, 실제 공급자 재시작 복구, .NET 자동 재시도 및 legacy 복귀를 확인한 [운영 전환 기록](features/agent-reliability/reviews/2026-12-08-production-activation.md)을 함께 본다.
+
+### Deep Agents 실행 모드
+
+`AGENT_RUNTIME=deepagents`는 실제 Deep Agents 하네스를 `deepagents-v1` namespace에서 실행한다. 기존 전용 DSN과 역할을 재사용하며 별도 업무 스키마 migration은 없다. `legacy`와 `langgraph`도 유지한다. 실제 활성화 상태는 [Deep Agents 진행 상태](features/deep-agents/tasks.md)를 기준으로 본다.
+
+전환 전 CI, 잠금과 저장 권한, 실제 공급자 계획/위임, 자식 프로세스 재개와 512MiB 컨테이너를 확인한다. 수집과 데모 초기화 예약을 원래 상태와 함께 기록하고 전환 시간 동안 중지한다. Pending/Running/RetryScheduled 단계가 없어질 때까지 기다린 후 **AI의 AGENT_RUNTIME만 변경**하고 검증한 SHA로 재배포한다. health뿐 아니라 `/analyze`의 `analysis.runtime=deepagents`와 도구 이력을 확인한다. 원문 조회 저장 후 실제 AI 재시작, 같은 분석 ID 재개, .NET 자동 재시도의 입력 고정과 초안 1개 저장을 검사한다.
+
+복귀는 진행 중 단계를 비운 뒤 `AGENT_RUNTIME=langgraph`로 같은 코드 SHA를 재배포한다. 분석 ID별 예산 장부와 기존 체크포인트는 지우지 않는다. 다른 모드의 완료 캐시는 사용하지 않으며 이전 모드로 돌아가면 대상 thread만 새로 시작한다. deepagents 재활성화 후 예약 상태를 원복한다. 저장소 장애 시 자동으로 다른 모드에 넘기지 않는다.
+
+부모와 자식, 계획과 파일 도구가 같은 예산을 공유한다. 원문은 읽기 전용 `/evidence/`, 주 에이전트의 메모는 `/notes/`에만 존재한다. 호스트 파일이나 셸에 연결하지 않는다. 자동 요약과 암묵적 파일 offload는 비활성화했다. 현재 namespace의 최신 전체 상태와 pending writes를 합쳐 보수적으로 1MiB로 제한한다.
 
 ### 초기화와 권한
 

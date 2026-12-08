@@ -3,7 +3,7 @@
 import json
 import time
 from functools import wraps
-from typing import TypedDict
+from typing_extensions import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -45,7 +45,11 @@ def initial_state():
 
 
 def size(value):
-    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+    try:
+        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+    except TypeError:
+        from app.agent.deep_state import public_bytes
+        return len(public_bytes(value))
 
 
 def hold(reason, problems=None):
@@ -56,7 +60,7 @@ def sources(req, state):
     return evidence_index([*req.evidence, *(Evidence.model_validate(e) for e in state["acquired"])], law=req.law)
 
 
-def build_graph(req, llm, budget, deadline, saver):
+def analysis_nodes(req, llm, budget, deadline):
     tools = Tools(
         loop.get_law_api(), loop.get_retriever(), req.group_code, req.interest_text, req.law.mst, req.law.law_id
     )
@@ -196,10 +200,14 @@ def build_graph(req, llm, budget, deadline, saver):
 
         return run
 
+    return {name: bounded(node) for name, node in (("decide", decide), ("tool", tool), ("verify", verify), ("repair", repair))}
+
+
+def build_graph(req, llm, budget, deadline, saver):
     g = StateGraph(GraphState)
     g.add_edge(START, "decide")
-    for name, node in (("decide", decide), ("tool", tool), ("verify", verify), ("repair", repair)):
-        g.add_node(name, bounded(node))
+    for name, node in analysis_nodes(req, llm, budget, deadline).items():
+        g.add_node(name, node)
         g.add_conditional_edges(name, lambda state: state["next_node"])
     return g.compile(checkpointer=saver)
 
@@ -229,6 +237,7 @@ def response(req, state, provider, resumed, version, events, version_restarted=F
         tool_calls=state["calls"],
         new_evidence=[e for k, e in known.items() if original.get(k) != e],
         analysis=AnalysisInfo(
+            runtime="deepagents" if version.startswith("deepagents-") else "langgraph",
             graph_version=version,
             version_restarted=version_restarted,
             resumed=resumed,

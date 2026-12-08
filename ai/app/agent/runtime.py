@@ -15,7 +15,8 @@ from app.agent.fingerprint import input_fingerprint
 from app.agent.graph import STATE_LIMIT, build_graph, hold, initial_state, response, size
 from app.agent.loop import AnalyzeRequest, AnalyzeResponse
 from app.errors import AnalysisError
-from app.providers.llm.base import LLMProvider
+from app.providers.llm.base import LLMProvider, LLMError
+from app.agent.budget import BudgetExhausted
 from app.providers.llm.factory import get_llm
 from app.providers.llm.mock import MockLLMProvider
 
@@ -31,10 +32,10 @@ store: PostgresStore | None = None
 @asynccontextmanager
 async def lifespan(_app):
     global store
-    if os.getenv("AGENT_RUNTIME", "legacy") not in ("legacy", "langgraph"):
+    if os.getenv("AGENT_RUNTIME", "legacy") not in ("legacy", "langgraph", "deepagents"):
         raise ValueError("invalid AGENT_RUNTIME")
     dsn = os.getenv("AGENT_CHECKPOINT_DSN")
-    if os.getenv("AGENT_RUNTIME") != "langgraph" or not dsn:
+    if os.getenv("AGENT_RUNTIME") not in ("langgraph", "deepagents") or not dsn:
         yield
         return
     current = PostgresStore(dsn)
@@ -60,7 +61,14 @@ async def _watch_lock(owner):
 async def _execute(req, llm, owner, request_deadline):
     state = initial_state()
     cfg = {"configurable": {"thread_id": owner.thread_id}, "recursion_limit": 48}
-    graph = build_graph(
+    deep = os.getenv("AGENT_RUNTIME") == "deepagents"
+    version = "deepagents-v1" if deep else GRAPH_VERSION
+    if deep:
+        cfg["recursion_limit"] = 120
+    if deep:
+        from app.agent.deep_graph import build_deep_graph
+    builder = build_deep_graph if deep else build_graph
+    graph = builder(
         req, llm, owner, min(request_deadline, owner.started + owner.reserved_ms / 1000), owner.saver
     )
     if owner.cached is not None and not owner.expired:
@@ -81,33 +89,46 @@ async def _execute(req, llm, owner, request_deadline):
         try:
             async with asyncio.timeout_at(deadline):
                 state = await graph.ainvoke(None if snapshot.values else state, cfg, durability="sync")
-        except (TimeoutError, AnalysisError) as error:
-            if isinstance(error, AnalysisError) and error.code not in (
-                "ANALYSIS_SLICE_EXHAUSTED",
-                "ANALYSIS_UPSTREAM",
-            ):
-                raise
-            timed_out = isinstance(error, TimeoutError) or error.code == "ANALYSIS_SLICE_EXHAUSTED"
-            # Providers can return LLM_TIMEOUT early when another retry will not fit.
-            expired_slice = timed_out and time.monotonic() >= deadline
-            elapsed = owner.reserved_ms if expired_slice else owner.elapsed()
-            row = await owner.snapshot()
-            exhausted = next((k for k in ("models", "providers") if row[k] >= budget.LIMITS[k]), None)
-            if row["consumed_ms"] - owner.reserved_ms + elapsed < budget.TOTAL_MS and not exhausted:
-                await owner.finish(None, elapsed)
-                raise AnalysisError("ANALYSIS_SLICE_EXHAUSTED" if timed_out else "ANALYSIS_UPSTREAM") from None
-            reason = exhausted.upper() + "_BUDGET_EXHAUSTED" if exhausted else "TIME_BUDGET_EXHAUSTED"
-            snapshot = await graph.aget_state(cfg)
-            state = {**(snapshot.values or state), **hold(reason)}
+        except (TimeoutError, AnalysisError, BudgetExhausted, LLMError, ValueError) as error:
+            if isinstance(error, ValueError):
+                if str(error) != "EVIDENCE_CONFLICT":
+                    raise
+                error = AnalysisError("EVIDENCE_CONFLICT")
+            if isinstance(error, BudgetExhausted):
+                error = AnalysisError(str(error))
+            elif isinstance(error, LLMError):
+                error = AnalysisError("ANALYSIS_SLICE_EXHAUSTED" if error.code == "LLM_TIMEOUT" else "ANALYSIS_UPSTREAM")
+            terminal = isinstance(error, AnalysisError) and (
+                error.code in ("CONTEXT_BUDGET_EXCEEDED", "UNSAFE_SOURCE_DATA", "INVALID_MODEL_OUTPUT", "UNKNOWN_TOOL", "EVIDENCE_CONFLICT")
+                or error.code.endswith("_BUDGET_EXHAUSTED")
+            )
+            if terminal:
+                snapshot = await graph.aget_state(cfg)
+                state = {**(snapshot.values or state), **hold(error.code)}
+            else:
+                if isinstance(error, AnalysisError) and error.code not in ("ANALYSIS_SLICE_EXHAUSTED", "ANALYSIS_UPSTREAM"):
+                    raise error
+                timed_out = isinstance(error, TimeoutError) or error.code == "ANALYSIS_SLICE_EXHAUSTED"
+                expired_slice = timed_out and time.monotonic() >= deadline
+                elapsed = owner.reserved_ms if expired_slice else owner.elapsed()
+                row = await owner.snapshot()
+                exhausted = next((k for k in ("models", "providers") if row[k] >= budget.LIMITS[k]), None)
+                if row["consumed_ms"] - owner.reserved_ms + elapsed < budget.TOTAL_MS and not exhausted:
+                    await owner.finish(None, elapsed)
+                    raise AnalysisError("ANALYSIS_SLICE_EXHAUSTED" if timed_out else "ANALYSIS_UPSTREAM") from None
+                reason = exhausted.upper() + "_BUDGET_EXHAUSTED" if exhausted else "TIME_BUDGET_EXHAUSTED"
+                snapshot = await graph.aget_state(cfg)
+                state = {**(snapshot.values or state), **hold(reason)}
+
     row = await owner.snapshot()
-    result = response(req, state, llm.info, owner.resumed, GRAPH_VERSION, row["events"], row["version_restarted"])
+    result = response(req, state, llm.info, owner.resumed, version, row["events"], row["version_restarted"])
     await owner.finish(result.model_dump(mode="json"), owner.elapsed() if elapsed is None else elapsed)
     return result
 
 
 async def _owned_analysis(current_store, req, llm, request_deadline):
     try:
-        async with current_store.owner(req.analysis_id, req.input_fingerprint, GRAPH_VERSION) as owner:
+        async with current_store.owner(req.analysis_id, req.input_fingerprint, "deepagents-v1" if os.getenv("AGENT_RUNTIME") == "deepagents" else GRAPH_VERSION) as owner:
             monitor = asyncio.create_task(_watch_lock(owner))
             execution = asyncio.create_task(_execute(req, llm, owner, request_deadline))
             try:

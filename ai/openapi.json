@@ -224,7 +224,7 @@
         "properties": {
           "runtime": {
             "type": "string",
-            "const": "langgraph",
+            "pattern": "^(langgraph|deepagents)$",
             "title": "Runtime",
             "default": "langgraph"
           },

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 
 import psycopg
 from langgraph.checkpoint.base import get_serializable_checkpoint_metadata
@@ -18,6 +19,8 @@ OPTIONS = dict(
     connect_timeout=4,
 )
 
+_pending_size = ContextVar('checkpoint_size_proposal', default=None)
+
 
 async def configure_session(conn):
     # Supabase's session pooler can ignore libpq startup options.
@@ -29,18 +32,59 @@ class GuardedSaver(AsyncPostgresSaver):
     """Pinned saver uses _cursor for both aput and aput_writes. Fence the actual SQL."""
 
     def __init__(self, owner):
-        super().__init__(owner.pool)
+        self.deep = owner.version.startswith('deepagents-')
+        if self.deep:
+            from app.agent.deep_state import PublicSerializer
+            super().__init__(owner.pool, serde=PublicSerializer())
+        else:
+            super().__init__(owner.pool)
         self.owner = owner
 
     @asynccontextmanager
     async def _cursor(self, *, pipeline=False):
         async with self.owner.transaction() as (cursor, _):
+            proposed = _pending_size.get()
+            if self.deep and proposed is not None:
+                await cursor.execute('''
+                    WITH latest AS (
+                      SELECT DISTINCT ON (checkpoint_ns) checkpoint_ns, checkpoint_id,
+                        COALESCE((metadata->>'lexwatch_state_bytes')::bigint,0) AS state_bytes
+                      FROM checkpoints WHERE thread_id=%s
+                      ORDER BY checkpoint_ns, checkpoint_id DESC
+                    )
+                    SELECT l.checkpoint_ns, l.checkpoint_id, l.state_bytes,
+                      COALESCE(sum(octet_length(w.blob)),0) AS pending_bytes
+                    FROM latest l LEFT JOIN checkpoint_writes w
+                      ON w.thread_id=%s AND w.checkpoint_ns=l.checkpoint_ns AND w.checkpoint_id=l.checkpoint_id
+                    GROUP BY l.checkpoint_ns,l.checkpoint_id,l.state_bytes
+                ''', (self.owner.thread_id, self.owner.thread_id))
+                rows = await cursor.fetchall()
+                ns, checkpoint_id, full, incoming = proposed
+                total = incoming
+                for row in rows:
+                    current = row['state_bytes'] + row['pending_bytes']
+                    if full and row['checkpoint_ns'] == ns:
+                        # A full snapshot covers its preceding pending writes. Never let an older save
+                        # reduce the conservative contribution of a newer namespace checkpoint.
+                        if row['checkpoint_id'] > checkpoint_id:
+                            total += max(0, current - incoming)
+                    else:
+                        total += current
+                from app.agent.deep_state import STATE_LIMIT
+                if total > STATE_LIMIT:
+                    raise AnalysisError('CONTEXT_BUDGET_EXCEEDED')
             yield cursor
 
     async def aput(self, config, checkpoint, metadata, new_versions):
-        require_public(checkpoint["channel_values"])
+        if self.deep:
+            from app.agent.deep_state import public_bytes
+            state_bytes = len(public_bytes(checkpoint['channel_values']))
+        else:
+            require_public(checkpoint["channel_values"])
         effective_metadata = get_serializable_checkpoint_metadata(config, metadata)
         require_public(effective_metadata)
+        if self.deep:
+            effective_metadata['lexwatch_state_bytes'] = state_bytes
         # Pass the checked metadata and only routing fields. The saver must not reimport
         # unchecked scalar values from the caller's mutable config while it awaits SQL.
         routing = {
@@ -48,13 +92,29 @@ class GuardedSaver(AsyncPostgresSaver):
             for key in ("thread_id", "checkpoint_ns", "checkpoint_id")
             if key in config["configurable"]
         }
-        return await super().aput({"configurable": routing}, checkpoint, effective_metadata, new_versions)
+        token = _pending_size.set((routing.get('checkpoint_ns', ''), checkpoint['id'], True, state_bytes)) if self.deep else None
+        try:
+            return await super().aput({"configurable": routing}, checkpoint, effective_metadata, new_versions)
+        finally:
+            if token is not None:
+                _pending_size.reset(token)
 
     async def aput_writes(self, config, writes, task_id, task_path=""):
         # LangGraph persists exception reprs by default. Never serialize upstream payloads.
         safe = [(key, "ANALYSIS_INTERRUPTED" if key == "__error__" else value) for key, value in writes]
-        require_public(safe)
-        await super().aput_writes(config, safe, task_id, task_path)
+        if self.deep:
+            from app.agent.deep_state import public_bytes
+            incoming = sum(len(public_bytes(value)) for _, value in safe)
+            cfg = config['configurable']
+            token = _pending_size.set((cfg.get('checkpoint_ns', ''), cfg.get('checkpoint_id', ''), False, incoming))
+        else:
+            require_public(safe)
+            token = None
+        try:
+            await super().aput_writes(config, safe, task_id, task_path)
+        finally:
+            if token is not None:
+                _pending_size.reset(token)
 
 
 class PostgresStore:

@@ -139,7 +139,7 @@ def _insufficient(
 
 async def analyze(req: AnalyzeRequest, llm: LLMProvider | None = None) -> AnalyzeResponse:
     llm = llm or get_llm()
-    if os.getenv("AGENT_RUNTIME", "legacy") == "langgraph" and not isinstance(llm, MockLLMProvider):
+    if os.getenv("AGENT_RUNTIME", "legacy") in ("langgraph", "deepagents") and not isinstance(llm, MockLLMProvider):
         from app.agent.runtime import run_analysis
         return await run_analysis(req, llm)
     keyless = isinstance(llm, MockLLMProvider)

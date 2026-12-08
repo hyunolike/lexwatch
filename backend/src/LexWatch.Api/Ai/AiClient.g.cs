@@ -876,6 +876,7 @@ namespace LexWatch.Api.Ai
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("runtime")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^(langgraph|deepagents)$")]
         public string Runtime { get; set; } = "langgraph";
 
         [System.Text.Json.Serialization.JsonPropertyName("graph_version")]

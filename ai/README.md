@@ -34,3 +34,9 @@ Answers can cite eligible source text from the request or from a tool result wit
   directly reachable or several proxies sit in front, leave it off (or all users behind the proxy share one bucket).
 - A request that does not end with an answer from the AI service (upstream failure, cancellation, exception) is refunded; guardrail and keyless refusals are answers and stay counted.
 - Chat history: only user turns reach the model, inside one labelled "prior UI transcript" user block; client-supplied assistant turns are dropped.
+
+## Deep Agents
+
+`AGENT_RUNTIME=deepagents` runs the actual Deep Agents 0.7.46 harness inside the guarded LangGraph analysis. Planning, one-level source-researcher delegation and thread-scoped virtual notes share the same call/time budget. `/evidence/` is read-only; only the main agent can write `/notes/`. Host filesystem, shell, cross-thread memory, implicit file offloading and automatic summarization are disabled. Every model response may request only one tool; a multi-tool batch is rejected before execution. The standard citation verification and bounded repair still decide whether a draft is returned. Both `legacy` and `langgraph` remain available.
+
+Deep checkpoints use the `deepagents-v1` namespace and a closed public JSON/message serializer. Current namespace state plus pending writes across the same thread are conservatively limited to 1MiB under the existing owner transaction. No new business DB migration is required. Deployment activation is conditional on the [Deep Agents verification and rollout plan](../docs/features/deep-agents/plan.md); adding the dependency alone does not change the production mode.
