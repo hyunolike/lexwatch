@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 import psycopg
+from langgraph.checkpoint.base import get_serializable_checkpoint_metadata
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -32,8 +33,16 @@ class GuardedSaver(AsyncPostgresSaver):
 
     async def aput(self, config, checkpoint, metadata, new_versions):
         require_public(checkpoint["channel_values"])
-        require_public(metadata)
-        return await super().aput(config, checkpoint, metadata, new_versions)
+        effective_metadata = get_serializable_checkpoint_metadata(config, metadata)
+        require_public(effective_metadata)
+        # Pass the checked metadata and only routing fields. The saver must not reimport
+        # unchecked scalar values from the caller's mutable config while it awaits SQL.
+        routing = {
+            key: config["configurable"][key]
+            for key in ("thread_id", "checkpoint_ns", "checkpoint_id")
+            if key in config["configurable"]
+        }
+        return await super().aput({"configurable": routing}, checkpoint, effective_metadata, new_versions)
 
     async def aput_writes(self, config, writes, task_id, task_path=""):
         # LangGraph persists exception reprs by default. Never serialize upstream payloads.

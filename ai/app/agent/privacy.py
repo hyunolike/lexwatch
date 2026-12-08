@@ -42,7 +42,7 @@ def unsafe_data(value):
     def private(item):
         if isinstance(item, Mapping):
             return any(
-                _PRIVATE_FIELD.fullmatch(str(key)) or private(str(key)) or private(val)
+                not isinstance(key, str) or _PRIVATE_FIELD.fullmatch(key) or private(key) or private(val)
                 for key, val in item.items()
             )
         if isinstance(item, (list, tuple)):

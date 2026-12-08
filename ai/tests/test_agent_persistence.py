@@ -623,3 +623,60 @@ async def test_request_deadline_bounds_final_commit_and_reuses_completed_graph(s
     async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
         row = await owner.snapshot()
         assert row["models"] == 1 and row["consumed_ms"] >= 120000
+
+
+@pytest.mark.parametrize("path", ["runnable_metadata", "configurable_scalar", "checkpoint_key", "pending_key"])
+async def test_saver_rejects_private_effective_metadata_and_non_string_keys_before_writing(
+    store, monkeypatch, path
+):
+    from app.errors import AnalysisError
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    sentinel = "synthetic-saver-sentinel"
+    monkeypatch.setenv("GROQ_API_KEY", sentinel)
+    r = identified()
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        checkpoint = empty_checkpoint()
+        config = {
+            "configurable": {"thread_id": owner.thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint["id"]}
+        }
+        nested = {"outer": [{b"opaque-key": "public value"}]}
+        checkpoint["channel_values"] = {"memo": nested if path == "checkpoint_key" else ["public"]}
+        checkpoint["channel_versions"] = {"memo": "1"}
+        if path == "runnable_metadata":
+            config["metadata"] = {"source": sentinel}
+        if path == "configurable_scalar":
+            config["configurable"]["authorization"] = "synthetic-header-value"
+        with pytest.raises(AnalysisError, match="UNSAFE_SOURCE_DATA"):
+            if path == "pending_key":
+                await owner.saver.aput_writes(config, [("memo", nested)], "test-task")
+            else:
+                await owner.saver.aput(config, checkpoint, {}, checkpoint["channel_versions"])
+        async with await psycopg.AsyncConnection.connect(os.environ["AGENT_TEST_DSN"]) as db:
+            for query in (
+                "SELECT checkpoint,metadata FROM agent_runtime.checkpoints WHERE thread_id=%s",
+                "SELECT blob FROM agent_runtime.checkpoint_blobs WHERE thread_id=%s",
+                "SELECT blob FROM agent_runtime.checkpoint_writes WHERE thread_id=%s",
+            ):
+                assert await (await db.execute(query, (owner.thread_id,))).fetchall() == []
+
+
+async def test_saver_preserves_public_effective_metadata_and_its_precedence(store):
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    r = identified()
+    async with store.owner(r.analysis_id, r.input_fingerprint, "v1") as owner:
+        c = empty_checkpoint()
+        config = {
+            "metadata": {"label": "runnable", "kind": "public"},
+            "configurable": {
+                "thread_id": owner.thread_id,
+                "checkpoint_ns": "",
+                "kind": "less specific",
+                "extra": 3,
+                "__private": "excluded from metadata",
+            },
+        }
+        updated = await owner.saver.aput(config, c, {"label": "explicit"}, {})
+        stored = await owner.saver.aget_tuple(updated)
+        assert stored.metadata == {"label": "explicit", "kind": "public", "extra": 3}
