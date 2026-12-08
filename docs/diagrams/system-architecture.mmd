@@ -1,0 +1,33 @@
+flowchart TB
+  accTitle: LexWatch 시스템 구조
+  accDescr: 브라우저는 Netlify 웹을 열고 Render API를 직접 호출한다. API와 워커는 업무 DB와 AI 서비스를 사용한다. 선택형 LangGraph만 별도 체크포인트 저장소를 사용한다.
+
+  browser["변호사 · 파트너 · 관리자\n브라우저"]
+  web["Netlify\nNext.js 웹"]
+  schedule["GitHub Actions 예약\n법령 수집 · 법안 수집"]
+
+  subgraph render["Render · API / AI 별도 서비스"]
+    direction TB
+    api[".NET API + Workflow\n검토 · 승인 · 단계 재시도"]
+    ai["Python / FastAPI\n분석 · 도구 · 검증 · 검토 보조"]
+    api -->|분류 · 분석 · 크리틱 3단| ai
+    api -->|검토 보조| ai
+  end
+
+  db[("Supabase + pgvector\n업무 상태 · 근거 · 초안 · 승인")]
+  sources["법제처 · 열린국회정보\n공개 법률 자료 · 발의 법안"]
+  models["설정된 모델 공급자\nNVIDIA → Cloudflare\n→ Groq"]
+  checkpoints[("선택형 PostgreSQL\nagent_runtime 상태 / 예산\n운영 미활성화")]
+
+  browser -->|화면| web
+  browser -->|업무 API 직접 호출| api
+  browser -.->|공개 health로 깨우기| ai
+  schedule -->|인증된 수집 요청| api
+  api --> db
+  api -->|수집| sources
+  ai -->|원문 도구 조회| sources
+  ai --> models
+  ai -.->|langgraph 모드만| checkpoints
+
+  classDef optional fill:#fff7e7,stroke:#b78326,stroke-dasharray:5 4,color:#533b12
+  class checkpoints optional

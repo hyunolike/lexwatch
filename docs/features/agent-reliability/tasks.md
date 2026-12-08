@@ -12,6 +12,8 @@
 
 원문 확보와 인용 검사에서 시작해 Python LangGraph 체크포인트, .NET 고정 입력과 원문 저장, 검토 화면까지 연결했다. 전체 브랜치 독립 검토에서 발견한 12건을 수정했고, `124b9c7`의 최종 수정 재검토에서 모두 해결됐음을 확인했다. 운영 활성화는 별도 단계다. [최종 검토 결과](reviews/2026-12-08-code-final-rereview.md), [완료 감사 기록](reviews/2026-12-08-completion-audit.md)
 
+이후 [PR #46](https://github.com/hyunolike/lexwatch/pull/46)을 `43d344f`로 main에 병합하고 운영 코드를 배포했다. 마이그레이션과 공개 응답을 확인했고 운영 모드는 `legacy`로 유지했다. LangGraph 운영 활성화와 신규 운영 분석의 재시도 검증은 완료로 표시하지 않는다. [배포 확인과 남은 사항](../../history/README.md#2026-12-08-운영-배포-확인)
+
 ## 작업 묶음
 
 승인된 설계와 plan.md에 따른 구현 순서다.
