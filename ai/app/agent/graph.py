@@ -237,6 +237,7 @@ def response(req, state, provider, resumed, version, events, version_restarted=F
         tool_calls=state["calls"],
         new_evidence=[e for k, e in known.items() if original.get(k) != e],
         analysis=AnalysisInfo(
+            runtime="deepagents" if version.startswith("deepagents-") else "langgraph",
             graph_version=version,
             version_restarted=version_restarted,
             resumed=resumed,

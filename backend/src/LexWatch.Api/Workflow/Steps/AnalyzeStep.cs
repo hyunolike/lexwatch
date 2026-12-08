@@ -145,7 +145,7 @@ public class AnalyzeStep(AiGateway ai, TimeProvider time, SearchMode mode = Sear
         var summary = JsonSerializer.SerializeToNode(output)!.AsObject();
         summary["analysis"] = JsonSerializer.SerializeToNode(new
         {
-            runtime = info.Runtime is "legacy" or "langgraph" ? info.Runtime : null,
+            runtime = info.Runtime is "legacy" or "langgraph" or "deepagents" ? info.Runtime : null,
             graphVersion = validVersion ? version : null,
             resumed = info.Resumed, versionRestarted = info.Version_restarted,
         });

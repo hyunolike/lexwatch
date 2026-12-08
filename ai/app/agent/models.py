@@ -42,7 +42,7 @@ class UsageEvent(BaseModel):
 
 
 class AnalysisInfo(BaseModel):
-    runtime: Literal["langgraph"] = "langgraph"
+    runtime: str = Field(default="langgraph", pattern="^(langgraph|deepagents)$")
     graph_version: str
     version_restarted: bool = False
     resumed: bool

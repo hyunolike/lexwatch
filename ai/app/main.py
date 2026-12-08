@@ -52,7 +52,7 @@ async def classify_endpoint(req: ClassifyRequest) -> ClassifyResponse:
 
 @app.post("/analyze", response_model=AnalyzeResponse, operation_id="analyze")
 async def analyze_endpoint(req: AnalyzeRequest, request: Request) -> AnalyzeResponse:
-    if os.getenv("AGENT_RUNTIME") != "langgraph":
+    if os.getenv("AGENT_RUNTIME") not in ("langgraph", "deepagents"):
         return await analyze(req)
     task = asyncio.create_task(analyze(req))
     try:
