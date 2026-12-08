@@ -69,6 +69,44 @@ public class AnalyzeRetrievalTests(PostgresFixture pg) : IAsyncLifetime
         JsonDocument.Parse(JsonSerializer.Serialize(Assert.IsType<StepResult.Succeeded>(r).Output)).RootElement.GetProperty("retrieval");
 
     [Fact]
+    public async Task Conflicting_article_omitted_from_retrieval_still_holds_draft()
+    {
+        using var ai = new AiStub();
+        const string id = "law:L1:23";
+        ai.Json("/analyze", 200, AnalysisSnapshotTests.Response(id, "다른 조문", AnalysisSnapshotTests.Source(id, "다른 조문")));
+        var (_, step) = await ArrangeAsync(index: true);
+        var r = await AiSeed.ExecuteAsync(pg, new AnalyzeStep(ai.Gateway(), Time), step);
+        Assert.DoesNotContain("law:L1:제23조", SentIds(ai));
+        Assert.Equal("EVIDENCE_CONFLICT", Assert.IsType<StepResult.NeedsReview>(r).Reason);
+        await using var db = pg.CreateDb();
+        Assert.Empty(await db.MemoDrafts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Automatic_retry_reuses_snapshot_and_skips_query_embedding()
+    {
+        using var ai = new AiStub();
+        var unit = AiStub.Unit(0, LexWatchDb.ChunkEmbedDim);
+        ai.Json("/embed", 200, new { vectors = new[] { unit }, provider = AiStub.Provider("cloudflare", "m") });
+        ai.Json("/analyze", 429, new { code = "LLM_RATE_LIMITED", retry_after_s = 1 });
+        var (_, step) = await ArrangeAsync(index: true, chunkVector: unit);
+        var handler = new AnalyzeStep(ai.Gateway(), Time);
+        Assert.IsType<StepResult.Retry>(await AiSeed.ExecuteAsync(pg, handler, step));
+        await using (var db = pg.CreateDb())
+        {
+            await db.StepRuns.Where(s => s.Id == step).ExecuteUpdateAsync(s => s.SetProperty(x => x.Attempt, 2));
+            await db.Evidence.Where(e => e.Kind == "oldnew").ExecuteUpdateAsync(s => s.SetProperty(x => x.Body, "바뀐 신구 조문"));
+        }
+        Assert.IsType<StepResult.Retry>(await AiSeed.ExecuteAsync(pg, handler, step));
+        Assert.Single(ai.Requests("/embed"));
+        var requests = ai.Requests("/analyze");
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(requests[0].RootElement.GetRawText(), requests[1].RootElement.GetRawText());
+        Assert.Equal(step.ToString(), requests[0].RootElement.GetProperty("analysis_id").GetString());
+        Assert.Matches("^[0-9a-f]{64}$", requests[0].RootElement.GetProperty("input_fingerprint").GetString());
+    }
+
+    [Fact]
     public async Task Without_index_sends_everything_and_says_so()
     {
         using var ai = new AiStub();

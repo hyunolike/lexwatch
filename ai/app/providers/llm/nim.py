@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from app.providers.llm.base import LLMError, LLMProvider, LLMResponse, OptionalTools, OutputInvalid, RateLimited, ToolCall
+from app.providers.llm.base import LLMError, LLMProvider, LLMResponse, OptionalTools, OutputInvalid, RateLimited, ToolCall, attempt_observer
 from app.schemas import ProviderInfo
 
 _THINK = re.compile(r"<think>(.*?)</think>", re.S)
@@ -153,6 +153,9 @@ class NvidiaNimProvider(LLMProvider):
                 if remaining <= 0:
                     break
                 server_wait = 0.0
+                observer = attempt_observer.get()
+                index = await observer.start(self.info.name) if observer else None
+                started = self.clock()
                 try:
                     r = await client.post(
                         f"{self.base_url}/chat/completions",
@@ -161,10 +164,22 @@ class NvidiaNimProvider(LLMProvider):
                         timeout=min(self.attempt_timeout_s, remaining),
                     )
                 except httpx.TransportError as e:
+                    if observer:
+                        await observer.finish(index, "transport_error", round(1000 * (self.clock() - started)), {})
                     last_429 = None
                     if attempt == self.max_retries:
                         raise LLMError(f"NIM unreachable: {e}", code="LLM_UNREACHABLE") from e
                 else:
+                    if observer:
+                        usage = {}
+                        if r.is_success:
+                            try:
+                                payload = r.json()
+                                if isinstance(payload, dict) and isinstance(payload.get("usage"), dict):
+                                    usage = payload["usage"]
+                            except ValueError:
+                                pass
+                        await observer.finish(index, f"http_{r.status_code}", round(1000 * (self.clock() - started)), usage)
                     if r.status_code not in _RETRY_STATUS or attempt == self.max_retries:
                         return r
                     last_429 = _retry_after(r) if r.status_code == 429 else None

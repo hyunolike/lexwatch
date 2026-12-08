@@ -22,6 +22,17 @@ jobs:
 
   ai:
     runs-on: ubuntu-latest
+    services:
+      agent-db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: lexwatch_agent_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      AGENT_TEST_DSN: postgresql://postgres:test@127.0.0.1:5432/lexwatch_agent_test
     timeout-minutes: 10
     defaults:
       run:

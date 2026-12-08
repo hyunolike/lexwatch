@@ -59,6 +59,7 @@ class FailoverLLM(LLMProvider):
         for p in self._available():
             if last is not None and deadline is not None and deadline - time.monotonic() <= 0:
                 break   # 시간 예산은 하나다(FO-04)
+            # All adapters inherit the active analysis attempt observer, including their own retries.
             try:
                 resp = await p.chat(messages, tools=tools, response_format=response_format, deadline=deadline)
             except LLMError as e:

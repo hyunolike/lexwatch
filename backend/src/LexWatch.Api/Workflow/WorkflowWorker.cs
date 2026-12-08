@@ -82,35 +82,67 @@ public class WorkflowWorker(IServiceScopeFactory scopes, TimeProvider time, ILog
             }
         }
 
-        // 결과 반영은 한 트랜잭션. 행 잠금 + (Running, 집은 시도 번호) 확인으로 소유권을 검증한다.
+        try
+        {
+            if (await CommitResultAsync(db, step, run, claimedAttempt, result, time.GetUtcNow(), sw, ct) is null)
+                log.LogWarning("stale result discarded step={Step} id={Id} attempt={Attempt}", step.Step, step.Id, claimedAttempt);
+        }
+        catch (Exception e) when (result is StepResult.Deferred && !ct.IsCancellationRequested)
+        {
+            // The result transaction has rolled back. Never flush its pending evidence/draft on the retry path.
+            log.LogError(e, "분석 결과 저장 실패 step={Step} attempt={Attempt}", step.Id, claimedAttempt);
+            db.ChangeTracker.Clear();
+            step = await db.StepRuns.SingleAsync(s => s.Id == step.Id, ct);
+            run = await db.WorkflowRuns.SingleAsync(r => r.Id == step.RunId, ct);
+            await CommitResultAsync(db, step, run, claimedAttempt,
+                new StepResult.Retry("HANDLER_EXCEPTION", "분석 결과를 저장하지 못했다", null), time.GetUtcNow(), sw, ct);
+        }
+        log.LogInformation("단계 처리 완료 status={Status} duration_ms={DurationMs}", step.Status, step.DurationMs);
+        return true;
+    }
+
+    public static async Task<StepResult?> CommitResultAsync(LexWatchDb db, StepRun step, WorkflowRun run,
+        int claimedAttempt, StepResult result, DateTimeOffset now, Stopwatch elapsed, CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "WorkflowRuns" WHERE "Id" = {run.Id} FOR UPDATE""", ct);
         var running = nameof(StepStatus.Running);
         var owned = await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "StepRuns" SET "Id" = "Id"
             WHERE "Id" = {step.Id} AND "Status" = {running} AND "Attempt" = {claimedAttempt}
             """, ct);
-        if (owned == 0)
+        if (owned == 0) return null;
+
+        if (step.Step == "analyze")
         {
-            log.LogWarning("stale result discarded step={Step} id={Id} attempt={Attempt}", step.Step, step.Id, claimedAttempt);
-            await tx.RollbackAsync(ct);
-            return true;
+            await db.Entry(run).ReloadAsync(ct);
+            await db.Entry(step).ReloadAsync(ct);
+            if (run.Status == RunStatus.Queued) run.Status = RunStatus.Running;
         }
-
-        var now = time.GetUtcNow();
+        if (result is StepResult.Deferred deferred)
+        {
+            result = await deferred.Apply(ct);
+            var provider = result switch
+            {
+                StepResult.Succeeded s => s.ProviderKind,
+                StepResult.NeedsReview n => n.ProviderKind,
+                _ => null,
+            };
+            if (provider != null && !ProviderKinds.Contains(provider))
+                throw new InvalidDataException("Unknown provider kind");
+        }
         await ApplyAsync(db, step, run, result, now, ct);
-        step.DurationMs = (int)sw.ElapsedMilliseconds;
+        step.DurationMs = (int)elapsed.ElapsedMilliseconds;
         await db.SaveChangesAsync(ct);
-
         await UpdateRunStatusAsync(db, run, now, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        log.LogInformation("단계 처리 완료 status={Status} duration_ms={DurationMs}", step.Status, step.DurationMs);
-        return true;
+        return result;
     }
 
     private static readonly HashSet<string> ProviderKinds = ["nvidia", "cloudflare", "groq", "fallback", "replay", "none"];
 
-    private async Task ApplyAsync(LexWatchDb db, StepRun step, WorkflowRun run, StepResult result,
+    private static async Task ApplyAsync(LexWatchDb db, StepRun step, WorkflowRun run, StepResult result,
         DateTimeOffset now, CancellationToken ct)
     {
         step.LeaseUntil = null;
@@ -159,7 +191,8 @@ public class WorkflowWorker(IServiceScopeFactory scopes, TimeProvider time, ILog
                 step.Status = StepStatus.NeedsReview;
                 step.ErrorCode = null;
                 step.ErrorMessage = nr.Reason;
-                await SetGroupStatusAsync(db, step.GroupReviewId, ReviewStatus.NeedsReview, ct);
+                await SetGroupStatusAsync(db, step.GroupReviewId, ReviewStatus.NeedsReview, ct,
+                    step.Step == "analyze" ? nr.Reason : null);
                 break;
 
             case StepResult.Failed f:
@@ -197,11 +230,15 @@ public class WorkflowWorker(IServiceScopeFactory scopes, TimeProvider time, ILog
         }
     }
 
-    private static async Task SetGroupStatusAsync(LexWatchDb db, Guid? id, ReviewStatus status, CancellationToken ct)
+    private static async Task SetGroupStatusAsync(LexWatchDb db, Guid? id, ReviewStatus status, CancellationToken ct, string? reason = null)
     {
         if (id is null) return;
         var g = await db.GroupReviews.SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (g is not null) g.Status = status;
+        if (g is not null)
+        {
+            g.Status = status;
+            if (reason is not null) g.Reason = reason;
+        }
     }
 
     private static readonly StepStatus[] ActiveSteps = [StepStatus.Pending, StepStatus.RetryScheduled, StepStatus.Running];

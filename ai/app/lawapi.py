@@ -7,6 +7,9 @@ OC comes from env LAW_OC and is never logged or echoed.
 from __future__ import annotations
 
 import os
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from html.parser import HTMLParser
 import re
 from typing import Any
 
@@ -36,8 +39,10 @@ def _as_list(v: Any) -> list[Any]:
 
 def _text(v: Any) -> str:
     if isinstance(v, list):
-        return " ".join(_text(x) for x in v if x)
-    return str(v).strip() if v else ""
+        return " ".join(filter(None, (_text(x) for x in v)))
+    if isinstance(v, dict):
+        return _text(v.get("content"))
+    return v.strip() if isinstance(v, str) else ""
 
 
 def _flatten(unit: dict[str, Any]) -> str:
@@ -104,10 +109,13 @@ class LawApi:
         self._client = client
         self._oc = oc if oc is not None else os.environ.get("LAW_OC", "")
         self.timeout = timeout  # callers may lower this per call to honour a global deadline
+        self.before_request: Callable[[], Awaitable[None]] | None = None
 
     async def _get(self, endpoint: str, params: dict[str, str]) -> dict[str, Any]:
         if not self._oc:
             raise LawApiError("LAW_OC 미설정")
+        if self.before_request is not None:
+            await self.before_request()
         q = {"OC": self._oc, "type": "JSON", **params}
         own = self._client is None
         client = self._client or httpx.AsyncClient(timeout=self.timeout)
@@ -182,3 +190,85 @@ class LawApi:
             for r in rows
             if r.get("판례일련번호")
         ]
+
+    async def precedent(self, id: str) -> dict[str, str]:
+        data = await self._get("lawService.do", {"target": "prec", "ID": id})
+        detail = data.get("PrecService") or {}
+        body = _detail_text(detail, {"판시사항", "판결요지", "판례내용"})
+        if not body.strip():
+            raise LawApiError("판례 본문 없음")
+        return {"id": id, "title": str(detail.get("사건명", "판례")), "body": body,
+                "source_url": f"https://www.law.go.kr/판례/(일련번호){id}"}
+
+    async def administrative_rule(self, id: str) -> dict[str, str]:
+        data = await self._get("lawService.do", {"target": "admrul", "ID": id})
+        detail = data.get("AdmRulService") or data.get("행정규칙") or {}
+        body = _detail_text(detail, {"조문내용", "항내용", "호내용", "목내용", "부칙내용"})
+        if not body.strip():
+            raise LawApiError("행정규칙 본문 없음")
+        effective = str(detail.get("시행일자", ""))
+        try:
+            effective = datetime.strptime(effective, "%Y%m%d").date().isoformat()
+        except ValueError:
+            effective = None
+        return {"id": id, "title": str(detail.get("행정규칙명", "행정규칙")), "body": body,
+                "effective_date": effective, "source_url": f"https://www.law.go.kr/행정규칙/(일련번호){id}"}
+
+
+class _PlainText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.hidden += 1
+        elif not self.hidden and tag in {"p", "div", "br", "li"}:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style"}:
+            self.hidden = max(0, self.hidden - 1)
+        elif not self.hidden and tag in {"p", "div", "li"}:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def _detail_text(value, keys: set[str]) -> str:
+    pieces: list[str] = []
+
+    def flatten(node):
+        if isinstance(node, str):
+            parser = _PlainText()
+            parser.feed(node)
+            text = "".join(parser.parts).strip()
+            if text:
+                pieces.append(text)
+        elif isinstance(node, list):
+            for item in node:
+                flatten(item)
+        elif isinstance(node, dict):
+            # A container (especially 부칙) also carries dates and serial numbers.
+            for key, child in node.items():
+                if key == "content" or key in keys:
+                    flatten(child)
+                else:
+                    walk(child)
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if key in keys:
+                    flatten(child)
+                else:
+                    walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(value)
+    return "\n\n".join(pieces)

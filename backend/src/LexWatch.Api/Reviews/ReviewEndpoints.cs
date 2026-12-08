@@ -93,9 +93,10 @@ public static class ReviewEndpoints
             }
             summary["oldNew"] = oldNew;
             summary["draft"] = draftDto;
-            summary["evidence"] = evidence.Select(e => new
+            summary["evidence"] = evidence.Select(EvidenceContent.Read).Select(e => new
             {
-                id = e.EvidenceId, kind = e.Kind, title = e.Title, sourceUrl = e.SourceUrl, excerpt = Excerpt(e),
+                id = e.Id, kind = e.Kind, title = e.Title, sourceUrl = e.Source_url, excerpt = Excerpt(e),
+                body = e.Body, sourceMst = e.Source_mst, sourceSha256 = e.Source_sha256, passages = e.Passages,
             });
             summary["version"] = review.Version;
             summary["lawyerApproval"] = null;
@@ -327,11 +328,13 @@ public static class ReviewEndpoints
                         Findings = found.Where(f => f.SentenceIndex == i).Take(10).Select(f => SensitiveDataMasker.Clip(f.Message, 200)).ToList(),
                     }).ToList();
                 }
+                var law = await (from run in db.WorkflowRuns where run.Id == review.RunId
+                    join change in db.LawChanges on run.LawChangeId equals change.Id select change).AsNoTracking().SingleAsync(ct);
                 started = time.GetTimestamp();
                 var chatReq = new ReviewChatRequest
                 {
                     Run_id = review.RunId.ToString(), Question = maskedQuestion,
-                    Evidence = AiMapping.Evidence(evidence), History = history, Draft = draftLines,
+                    Evidence = AiMapping.Evidence(evidence), History = history, Draft = draftLines, Law = AiMapping.Summary(law, law.LawName),
                 };
                 // AI 서비스가 잠들어 있으면 깨는 동안 5xx나 연결 실패가 몇 초 만에 돌아온다. 마감 안에서 다시 시도한다.
                 var outcome = await ChatRetry.RunAsync(
@@ -487,7 +490,7 @@ public static class ReviewEndpoints
     }
 
     /// <summary>근거 본문 앞부분. oldnew는 신조문에서, 신조문이 없으면(삭제 조문) 구조문에서 자른다.</summary>
-    private static string Excerpt(LexWatch.Api.Data.Entities.Evidence e)
+    private static string Excerpt(LexWatch.Api.Ai.Evidence e)
     {
         var text = e.Body;
         if (e.Kind == "oldnew")

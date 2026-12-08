@@ -25,6 +25,30 @@ public class WorkflowWorkerTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Superseded_analyze_cannot_freeze_snapshot_or_call_analyze()
+    {
+        var (run, _) = await AiSeed.RunWithEvidenceAsync(pg);
+        var group = await AiSeed.GroupAsync(pg, run.Id);
+        var time = new FakeTime(T0);
+        var step = await EnqueueAsync(run, "analyze", time, group.Id);
+        using var ai = new AiStub();
+        var worker = Seed.Worker(pg, time, new LambdaHandler("analyze", ctx =>
+        {
+            time.Now += WorkflowWorker.Lease.Add(TimeSpan.FromSeconds(1));
+            using var other = pg.CreateDb();
+            var newer = new StepQueue(other, time).ClaimNextAsync(WorkflowWorker.Lease).GetAwaiter().GetResult();
+            Assert.Equal(2, newer!.Attempt);
+            return new LexWatch.Api.Workflow.Steps.AnalyzeStep(ai.Gateway(), time)
+                .ExecuteAsync(ctx, default).GetAwaiter().GetResult();
+        }));
+        Assert.True(await worker.RunOnceAsync());
+        Assert.Empty(ai.Requests("/analyze"));
+        var persisted = await LoadAsync(step.Id);
+        Assert.Null(persisted.InputJson);
+        Assert.Equal((StepStatus.Running, 2), (persisted.Status, persisted.Attempt));
+    }
+
+    [Fact]
     public async Task Retry_with_after_sets_not_before_from_retry_after()
     {
         var run = await Seed.RunAsync(pg);

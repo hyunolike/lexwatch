@@ -1,10 +1,11 @@
 import json
 
+import httpx
 import pytest
 
 import app.review_chat as rc
 from app.guardrails import REFUSAL, check_input
-from app.providers.llm.base import LLMProvider, LLMResponse
+from app.providers.llm.base import LLMProvider, LLMResponse, ToolCall
 from app.providers.llm.mock import MockLLMProvider
 from app.review_chat import ReviewChatRequest, review_chat
 from app.schemas import Evidence, ProviderInfo
@@ -21,11 +22,16 @@ class Scripted(LLMProvider):
     def __init__(self, *items):
         self.items = list(items)
         self.calls = 0
+        self.deadlines = []
 
     async def chat(self, messages, tools=None, response_format=None, deadline=None):
         self.calls += 1
-        self.last = messages
-        return LLMResponse(content=json.dumps(self.items.pop(0), ensure_ascii=False), provider=self.info)
+        self.deadlines.append(deadline)
+        self.last = list(messages)
+        item = self.items.pop(0)
+        if isinstance(item, ToolCall):
+            return LLMResponse(content=None, provider=self.info, tool_calls=[item])
+        return LLMResponse(content=json.dumps(item, ensure_ascii=False), provider=self.info)
 
 
 def req(q, history=()):
@@ -40,16 +46,28 @@ async def test_off_topic_question_is_refused():
     assert llm.calls == 0  # rails run before any model call
 
 
-async def test_answer_cites_only_given_evidence():
-    llm = Scripted({"answer": "해고 제한이 강화돼요.", "citations": ["law:L1:23", "fake:9", "oldnew:L1:23"]})
+async def test_mixed_citations_require_a_whole_answer_correction():
+    llm = Scripted(
+        {"answer": "해고는 전부 금지돼요.", "citations": ["law:L1:23", "fake:9"]},
+        {"answer": "정당한 이유 없는 해고를 금지해요.", "citations": ["law:L1:23"]},
+    )
     r = await review_chat(req("제23조 개정으로 해고 규정이 어떻게 바뀌었나요?"), llm=llm)
-    assert r.refused is False
-    assert r.citations == ["law:L1:23", "oldnew:L1:23"]
-    assert r.provider.kind == "nvidia"
+    assert not r.refused and r.answer == "정당한 이유 없는 해고를 금지해요."
+    assert r.citations == ["law:L1:23"] and r.provider.kind == "nvidia"
+    assert llm.calls == 2 and llm.deadlines[0] == llm.deadlines[1]
+
+
+async def test_mixed_citations_that_persist_cause_refusal():
+    invalid = {"answer": "해고는 전부 금지돼요.", "citations": ["law:L1:23", "fake:9"]}
+    llm = Scripted(invalid, invalid)
+    r = await review_chat(req("제23조 해고 규정은 무엇인가요?"), llm=llm)
+    assert r.refused and r.citations == [] and r.answer == REFUSAL
+    assert llm.calls == 2
 
 
 async def test_answer_without_valid_citation_is_refused():
-    llm = Scripted({"answer": "근거 없는 말", "citations": ["fake:9"]})
+    invalid = {"answer": "근거 없는 말", "citations": ["fake:9"]}
+    llm = Scripted(invalid, invalid)
     r = await review_chat(req("제23조 해고 규정은 무엇인가요?"), llm=llm)
     assert r.refused is True and r.answer == REFUSAL
 
@@ -109,22 +127,52 @@ async def test_keyless_comes_before_rails():
     assert r.refused and "NVIDIA" in r.answer and r.provider.kind == "fallback"
 
 
-async def test_tool_evidence_citable_only_for_same_law(monkeypatch):
+@pytest.mark.parametrize("law", [None, "100001"])
+async def test_chat_passes_pinned_mst_to_article_tool_and_accepts_legacy_clients(monkeypatch, law):
     import tests.test_agent as ta
+    from app.lawapi import LawApi
 
-    monkeypatch.setattr(rc, "get_law_api", lambda: ta.law_api())
+    seen = []
 
-    class Tooling(Scripted):
-        async def chat(self, messages, tools=None, response_format=None, deadline=None):
-            if self.calls == 0:
-                self.calls += 1
-                return LLMResponse(content=None, provider=self.info, tool_calls=[ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"})])
-            return await super().chat(messages, tools, response_format, deadline)
+    def handler(request):
+        seen.append((request.url.params.get("MST"), request.url.params.get("ID")))
+        return httpx.Response(200, text=(ta.FIX / "law_001872.json").read_text())
 
-    ev = [Evidence(id="law:001872:23", kind="law", title="근로기준법 제23조", body="해고 제한")]
-    llm = Tooling({"answer": "근로시간이에요.", "citations": ["law:001872:50", "law:999999:1"]})
-    r = await review_chat(ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=ev), llm=llm)
-    assert r.citations == ["law:001872:50"] and not r.refused
+    monkeypatch.setattr(rc, "get_law_api", lambda: LawApi(client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), oc="test-oc"))
+
+    ev = [Evidence(id="law:001872:제23조", kind="law", title="근로기준법 제23조", body="해고 제한")]
+    llm = Scripted(
+        ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"}),
+        {"answer": "1주 근로시간을 규정해요.", "citations": ["law:001872:제50조"]},
+    )
+    request = ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=ev, law=ta.LAW if law else None)
+    r = await review_chat(request, llm=llm)
+    assert r.citations == ["law:001872:제50조"] and not r.refused
+    assert seen == [(law, None if law else "001872")]
+
+
+async def test_chat_refuses_citation_to_a_tool_result_from_an_unrelated_law(monkeypatch):
+    from tests.test_agent import law_api
+
+    monkeypatch.setattr(rc, "get_law_api", law_api)
+    candidate = {"answer": "합쳐 보면 해고를 할 수 없어요.", "citations": ["law:L1:23", "law:001872:제50조"]}
+    llm = Scripted(
+        ToolCall(id="c1", name="get_article", arguments={"law_id": "001872", "article_no": "50"}),
+        candidate, candidate,
+    )
+    r = await review_chat(req("제23조 해고 규정은?"), llm)
+    assert r.refused and r.citations == []
+
+
+async def test_chat_rejects_a_cited_article_from_another_version():
+    from tests.test_agent import LAW
+
+    ev = Evidence(id="law:001872:제50조", kind="law", title="근로시간", body="근로시간은 40시간이다.",
+                  source_mst="999999", content_level="source_text")
+    candidate = {"answer": "근로시간이에요.", "citations": [ev.id]}
+    request = ReviewChatRequest(run_id="r", question="제50조 근로시간은?", evidence=[ev], law=LAW)
+    r = await review_chat(request, llm=Scripted(candidate, candidate))
+    assert r.refused and r.citations == []
 
 
 async def test_rail_refusal_is_labelled_as_rule_not_model():
@@ -181,3 +229,104 @@ def test_evidence_block_keeps_cited_bodies_within_budget():
     assert "[law:L1:40] 제40조\n가" in block  # the cited one keeps its body even though it is last
     assert "본문 생략" in block and "law:L1:39" in block
     assert all(f"law:L1:{n}" in block for n in range(1, 41))  # every id is still listed
+
+
+@pytest.mark.parametrize("pinned_first", [True, False])
+@pytest.mark.parametrize("same", [True, False])
+async def test_chat_checks_substantive_legacy_against_pinned_digest(monkeypatch, pinned_first, same):
+    from app.agent.evidence import original_evidence
+    from tests.test_agent import LAW
+
+    source = original_evidence(id="law:001872:제23조", kind="law", title="신고 기한", body="90일 이내 신고한다.",
+                               source_id="001872", source_mst=LAW["mst"], source_url="https://www.law.go.kr/")
+    legacy = Evidence(id="law:001872:23", kind="law", title="신고 기한", body=source.body if same else "30일 이내 신고한다.")
+    stored, found = (source, legacy) if pinned_first else (legacy, source)
+    async def fetch(*_):
+        return [found]
+    monkeypatch.setattr(rc.Tools, "run", fetch)
+    llm = Scripted(ToolCall(id="c", name="get_article", arguments={"law_id":"001872","article_no":"23"}),
+                   {"answer":"90일이에요.", "citations":[source.id]})
+    value = await review_chat(ReviewChatRequest(run_id="r", evidence=[stored], question="제23조의 신고 기한은?", law=LAW), llm)
+    assert value.refused == (not same)
+    assert value.citations == ([stored.id] if same else [])
+
+
+async def test_chat_model_sees_second_passage_after_a_long_primary_body():
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+    quote = "서면 합의가 있으면 예외를 적용한다."
+    passage = EvidencePassage(text=quote, body_sha256=source_digest(quote), source_sha256="a"*64)
+    source = Evidence(id="prec:1", kind="precedent", title="근로시간 판례", body="가"*2600,
+                      content_level="source_text", passages=[passage])
+    llm = Recording({"answer": "서면 합의를 확인해요.", "citations":[source.id]})
+    request = ReviewChatRequest(run_id="r", question="개정된 근로시간의 예외는?", evidence=[source],
+                                draft=[rc.DraftLine(sentence="근로시간 예외 검토", citations=[source.id])])
+    assert not (await review_chat(request, llm)).refused
+    assert quote in llm.sent[0]["content"].split("근거 목록:\n")[-1].split("검토 중인 초안")[0]
+
+
+async def test_chat_refuses_id_whose_body_was_omitted():
+    sources = [Evidence(id=f"law:L1:{i}", kind="law", title="근로시간", body="가"*2000) for i in range(40)]
+    answer = {"answer":"의무가 있어요.", "citations":[sources[-1].id]}
+    llm = Recording(answer, answer)
+    response = await review_chat(ReviewChatRequest(run_id="r", question="개정된 근로시간은?", evidence=sources), llm)
+    assert response.refused and not response.citations
+
+
+@pytest.mark.parametrize("source_first", [True, False])
+async def test_chat_recognizes_legacy_precedent_listings_and_keeps_the_original(source_first):
+    from app.agent.evidence import original_evidence
+    original = original_evidence(id="prec:7", kind="precedent", title="근로시간 판례",
+                                 body="근로시간은 실제 근무를 기준으로 한다.", source_id="7",
+                                 source_url="https://www.law.go.kr/판례/(일련번호)7")
+    listing = Evidence(id="prec:7", kind="precedent", title="검색 결과", body="사건명 (대법원, 20260101, 2026다1)")
+    evidence = [original, listing] if source_first else [listing, original]
+    llm = Recording({"answer":"실제 근무를 기준으로 해요.", "citations":["prec:7"]})
+    reply = await review_chat(ReviewChatRequest(run_id="r", question="개정 근거를 설명해 줘", evidence=evidence), llm)
+    assert not reply.refused and reply.citations == ["prec:7"]
+    assert original.body in llm.sent[0]["content"] and listing.body not in llm.sent[0]["content"]
+
+
+async def test_chat_window_uses_the_cited_draft_line_to_locate_late_source_text():
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+
+    quote = "서면 동의를 받은 예외에는 별도 기한이 있다."
+    text = ("나" * 1600) + quote + ("다" * 1200)
+    passage = EvidencePassage(text=text, body_sha256=source_digest(text), source_sha256="a" * 64)
+    source = Evidence(id="prec:1", kind="precedent", title="신고", body="가"*2600,
+                      content_level="source_text", passages=[passage])
+    llm = Recording({"answer":"별도 기한이 있어요.", "citations":[source.id]})
+    request = ReviewChatRequest(run_id="r", question="개정 근거를 설명해 줘", evidence=[source],
+                               draft=[rc.DraftLine(sentence=quote, citations=[source.id])])
+    assert not (await review_chat(request, llm)).refused
+    block = llm.sent[0]["content"].split("근거 목록:\n")[-1].split("검토 중인 초안")[0]
+    assert quote in block
+
+
+@pytest.mark.parametrize("reverse_draft", [False, True])
+async def test_chat_prefers_current_question_when_two_draft_lines_cite_the_same_source(reverse_draft):
+    from app.agent.evidence import source_digest
+    from app.schemas import EvidencePassage
+
+    general = "일반 신고는 서면으로 한다."
+    special = "육아휴직 신고에는 특별기한을 둔다."
+    deadline = "특별기한은 접수일부터 73일이다."
+    introduction = general + " 일반적인 신청 절차를 정한다."
+    text = introduction.ljust(1547, "나") + special + " " + deadline
+    passage = EvidencePassage(text=text, body_sha256=source_digest(text), source_sha256="a" * 64)
+    source = Evidence(id="prec:1", kind="precedent", title="신고 절차", body="가" * 2900,
+                      content_level="source_text", passages=[passage])
+    draft = [rc.DraftLine(sentence=sentence, citations=[source.id]) for sentence in (general, special)]
+    if reverse_draft:
+        draft.reverse()
+    request = ReviewChatRequest(run_id="r", question="개정안의 육아휴직 신고 특별기한은 며칠인가요?",
+                                draft=draft, evidence=[source])
+    llm = Recording({"answer": "육아휴직 신고의 특별기한은 접수일부터 73일이에요.", "citations": [source.id]})
+    response = await review_chat(request, llm)
+    assert not response.refused and response.citations == [source.id]
+    source_block = llm.sent[0]["content"].split("근거 목록:\n")[-1].split("\n\n검토 중인 초안")[0]
+    item_text = source_block.split("\n", 1)[1]
+    assert special + " " + deadline in item_text
+    assert general in item_text
+    assert len(item_text) <= rc.EVIDENCE_ITEM_LIMIT

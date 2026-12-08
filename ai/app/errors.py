@@ -7,7 +7,23 @@ from app.providers.llm.base import LLMError, OutputInvalid, RateLimited
 from app.rag.base import RetrieverError
 
 
+class AnalysisError(RuntimeError):
+    """Only stable public codes pass the HTTP / checkpoint boundary."""
+
+    def __init__(self, code: str, status: int = 503):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+
+
 def register_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AnalysisError)
+    async def _analysis(_: Request, e: AnalysisError) -> JSONResponse:
+        busy = e.code == "ANALYSIS_BUSY"
+        return JSONResponse(status_code=e.status,
+                            content={"code": e.code, **({"retry_after_s": 5} if busy else {})},
+                            headers={"Retry-After": "5"} if busy else {})
+
     @app.exception_handler(RateLimited)
     async def _rate_limited(_: Request, e: RateLimited) -> JSONResponse:
         return JSONResponse(

@@ -199,15 +199,26 @@ public class LawApiClient
     private static string FlattenArticle(JsonElement unit)
     {
         var lines = new List<string>();
-        void Add(string s) { s = s.Trim(); if (s != "") lines.Add(s); }
-        Add(Str(unit, "조문내용"));
+        static string Text(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString()!.Trim(),
+            JsonValueKind.Array => string.Join(" ", value.EnumerateArray().Select(Text).Where(s => s.Length > 0)),
+            JsonValueKind.Object when TryProp(value, "content", out var child) => Text(child),
+            _ => ""
+        };
+        void Add(JsonElement parent, string key)
+        {
+            if (TryProp(parent, key, out var value) && Text(value) is { Length: > 0 } text)
+                lines.Add(text);
+        }
+        Add(unit, "조문내용");
         foreach (var hang in Elements(unit, "항"))
         {
-            Add(Str(hang, "항내용"));
+            Add(hang, "항내용");
             foreach (var ho in Elements(hang, "호"))
             {
-                Add(Str(ho, "호내용"));
-                foreach (var mok in Elements(ho, "목")) Add(Str(mok, "목내용"));
+                Add(ho, "호내용");
+                foreach (var mok in Elements(ho, "목")) Add(mok, "목내용");
             }
         }
         return string.Join("\n", lines);

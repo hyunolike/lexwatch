@@ -109,3 +109,25 @@ async def test_bad_tool_arguments_raise_output_invalid():
         {"id": "1", "function": {"name": "f", "arguments": "{not json"}}]}}]}
     with pytest.raises(OutputInvalid):
         await make(lambda req: httpx.Response(200, json=body), []).chat([{"role": "user", "content": "x"}])
+
+
+async def test_transport_failure_observes_no_url_body_or_tokens():
+    from app.providers.llm.base import LLMError, attempt_observer
+    class Observer:
+        def __init__(self):
+            self.results=[]
+        async def start(self,provider):
+            return 0
+        async def finish(self,index,outcome,elapsed_ms,usage):
+            self.results.append((index,outcome,usage))
+    def fail(request):
+        raise httpx.ConnectError("private error detail",request=request)
+    o=Observer()
+    token=attempt_observer.set(o)
+    try:
+        provider=NvidiaNimProvider("fake","https://test.invalid","m",transport=httpx.MockTransport(fail),max_retries=0)
+        with pytest.raises(LLMError):
+            await provider.chat([])
+    finally:
+        attempt_observer.reset(token)
+    assert o.results==[(0,"transport_error",{})]

@@ -1,4 +1,6 @@
 using LexWatch.Api.LawApi;
+using LexWatch.Api.Ai;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -6,6 +8,58 @@ namespace LexWatch.Tests;
 
 public class LawApiClientTests
 {
+    [Fact]
+    public async Task Recorded_articles_match_the_same_mst_refetch_source_digest()
+    {
+        using var golden = JsonDocument.Parse(LawFixtures.Read("../retrieval/provenance_golden.json"));
+        var client = LawFixtures.Client(_ => LawFixtures.Json(LawFixtures.Read("recorded/law_004750.json")));
+        foreach (var item in golden.RootElement.GetProperty("recorded_articles").EnumerateArray())
+        {
+            var law = new LexWatch.Api.Data.Entities.LawChange
+            {
+                LawId = item.GetProperty("law_id").GetString()!, Mst = item.GetProperty("mst").GetString()!
+            };
+            var article = item.GetProperty("article").GetString();
+            var response = Assert.IsType<LawApiResult<LawBody>.Ok>(await client.GetLawAsync(law.LawId, law.Mst));
+            var row = new LexWatch.Api.Data.Entities.Evidence
+            {
+                EvidenceId = $"law:{law.LawId}:{article}", Kind = "law",
+                Body = response.Value.Articles.Single(a => a.Number == article).Text
+            };
+            var fetched = EvidenceContent.FromFetch(row, law);
+            var refetched = item.GetProperty("refetch").Deserialize<Evidence>()!;
+            Assert.Equal(item.GetProperty("sha256").GetString(), refetched.Source_sha256);
+            Assert.Equal(law.Mst, refetched.Source_mst);
+            Assert.Equal(refetched.Source_sha256, fetched.Source_sha256);
+            EvidenceContent.CheckIdentities([fetched, refetched]);
+            Assert.Equal(row.Body, EvidenceContent.Merge(fetched, refetched).Body);
+            row.Body = "이전 수집에서 일부만 저장한 본문";
+            Assert.Throws<EvidenceHold>(() => EvidenceContent.CheckIdentities([EvidenceContent.FromFetch(row, law), refetched]));
+        }
+    }
+
+    [Fact]
+    public void Repeated_article_suffix_is_not_a_numeric_alias()
+    {
+        Assert.Equal("law:1:제10조조", EvidenceContent.Key("law:1:제10조조"));
+        Assert.Equal("law:1:제10조의2", EvidenceContent.Key("law:1:10의2조"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Same_excerpt_with_unknown_completeness_remains_truncated(bool reverse)
+    {
+        Evidence Source(bool truncated) => new() { Id = "prec:1", Kind = "precedent", Body = "일부",
+            Content_level = EvidenceContent_level.Source_text, Source_sha256 = EvidenceContent.Digest("일부 원문"),
+            Body_sha256 = EvidenceContent.Digest("일부"), Truncated = truncated, Passages = [] };
+        Assert.True(EvidenceContent.Merge(Source(reverse), Source(!reverse)).Truncated);
+        var whole = Source(false);
+        whole.Body = "일부 원문";
+        whole.Body_sha256 = whole.Source_sha256;
+        Assert.False(EvidenceContent.Merge(whole, Source(true)).Truncated);
+    }
+
     [Fact]
     public async Task Parses_recorded_list()
     {
