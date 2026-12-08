@@ -95,3 +95,43 @@ asyncio.run(main())
     async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
         row=await owner.snapshot()
         assert (row['http'],row['models'],row['tools'])==(1,6,3)
+
+
+async def test_provider_ids_can_repeat_between_parent_and_child(store,monkeypatch):
+    from app.agent import loop
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents');monkeypatch.setattr(loop,'get_law_api',law_api)
+    parent=tc('task',description='원문 조사',subagent_type='source-researcher');parent.id='text_call_0'
+    child=tc('get_article',law_id='001872',article_no='50');child.id='text_call_0'
+    r=identified();e=article()
+    result=await analyze(r,Scripted(parent,child,{'result':'확인'},final([e.id]),checks('supported','1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.')))
+    assert result.status=='ok' and {c.tool for c in result.tool_calls}=={'task','get_article'}
+
+
+async def test_conflicting_initial_evidence_is_a_terminal_hold(store,monkeypatch):
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents')
+    e=article();r=identified([e,e.model_copy(update={'source_sha256':'conflicting'})])
+    result=await analyze(r,Scripted())
+    assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='EVIDENCE_CONFLICT'
+
+
+async def test_child_source_conflict_is_a_terminal_hold(store,monkeypatch):
+    from app.agent import loop
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents');monkeypatch.setattr(loop,'get_law_api',law_api)
+    e=article().model_copy(update={'source_sha256':'different-original'})
+    result=await analyze(identified([e]),Scripted(tc('task',description='원문 조사',subagent_type='source-researcher'),tc('get_article',law_id='001872',article_no='50')))
+    assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='EVIDENCE_CONFLICT'
+    assert not result.memo
+
+
+@pytest.mark.parametrize('value',['parse_error','array'])
+async def test_bad_native_tool_arguments_become_safe_hold(store,monkeypatch,value):
+    from app.providers.llm.base import OutputInvalid,LLMResponse
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents')
+    class Bad(Scripted):
+        async def chat(self,*args,**kwargs):
+            if value=='parse_error':raise OutputInvalid('UPSTREAM-SENSITIVE-EXCERPT')
+            bad=tc('get_article',law_id='001872');bad.arguments=['invalid']
+            return LLMResponse(content=None,provider=self.info,tool_calls=[bad])
+    result=await analyze(identified(),Bad())
+    assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='INVALID_MODEL_OUTPUT'
+    assert 'UPSTREAM-SENSITIVE' not in result.model_dump_json()

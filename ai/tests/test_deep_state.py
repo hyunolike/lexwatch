@@ -47,3 +47,44 @@ async def test_guarded_postgres_round_trip_and_aggregate_namespace_bound(store):
         c=empty_checkpoint();c['channel_values']={'messages':[HumanMessage('나'*120000)]};c['channel_versions']={'messages':'1'}
         with pytest.raises(AnalysisError,match='CONTEXT_BUDGET_EXCEEDED'):
             await owner.saver.aput({'configurable':{'thread_id':owner.thread_id,'checkpoint_ns':'third'}},c,{}, {'messages':'1'})
+
+
+@pytest.mark.parametrize('blob',[b'[]',b'NaN',b'{"t":"dict","v":[]}',b'{"t":"message","k":[],"v":{}}'])
+def test_decoder_rejects_malformed_envelopes_without_leaking_type_errors(blob):
+    from app.agent.deep_state import PublicSerializer
+    with pytest.raises(AnalysisError,match='UNSAFE_SOURCE_DATA'):
+        PublicSerializer().loads_typed(('lexwatch-json-v1',blob))
+
+
+async def test_pending_child_writes_are_public_and_share_atomic_state_limit(store, monkeypatch):
+    import asyncio
+    from langgraph.checkpoint.base import empty_checkpoint
+    monkeypatch.setenv('AI_TOKEN', 'deep-pending-secret-sentinel')
+    r=identified()
+    async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
+        configs=[]
+        for ns in ('parent','child'):
+            c=empty_checkpoint();c['channel_values']={'messages':[HumanMessage('public')]};c['channel_versions']={'messages':'1'}
+            configs.append(await owner.saver.aput({'configurable':{'thread_id':owner.thread_id,'checkpoint_ns':ns}},c,{}, {'messages':'1'}))
+        with pytest.raises(AnalysisError,match='UNSAFE_SOURCE_DATA'):
+            await owner.saver.aput_writes(configs[1],[('messages',ToolMessage('deep-pending-secret-sentinel',tool_call_id='child'))],'unsafe')
+        outcomes=await asyncio.gather(*(owner.saver.aput_writes(cfg,[('messages',HumanMessage('가'*190000))],f'task-{i}') for i,cfg in enumerate(configs)),return_exceptions=True)
+        assert sum(outcome is None for outcome in outcomes)==1
+        assert sum(isinstance(outcome,AnalysisError) and outcome.code=='CONTEXT_BUDGET_EXCEEDED' for outcome in outcomes)==1
+        for cfg in configs:
+            restored=await owner.saver.aget_tuple(cfg)
+            assert 'deep-pending-secret-sentinel' not in str(restored)
+
+
+async def test_deep_namespace_switches_preserve_budget_and_clear_destination(store):
+    from langgraph.checkpoint.base import empty_checkpoint
+    r=identified()
+    for version in ('deepagents-v1','v1','deepagents-v1'):
+        async with store.owner(r.analysis_id,r.input_fingerprint,version) as owner:
+            cfg={'configurable':{'thread_id':owner.thread_id,'checkpoint_ns':''}}
+            assert await owner.saver.aget_tuple(cfg) is None
+            await owner.reserve('models')
+            c=empty_checkpoint();c['channel_values']={'x':'saved'};c['channel_versions']={'x':'1'}
+            await owner.saver.aput(cfg,c,{}, {'x':'1'})
+            count=(await owner.snapshot())['models']
+    assert count==3

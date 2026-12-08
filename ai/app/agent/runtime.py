@@ -89,13 +89,17 @@ async def _execute(req, llm, owner, request_deadline):
         try:
             async with asyncio.timeout_at(deadline):
                 state = await graph.ainvoke(None if snapshot.values else state, cfg, durability="sync")
-        except (TimeoutError, AnalysisError, BudgetExhausted, LLMError) as error:
+        except (TimeoutError, AnalysisError, BudgetExhausted, LLMError, ValueError) as error:
+            if isinstance(error, ValueError):
+                if str(error) != "EVIDENCE_CONFLICT":
+                    raise
+                error = AnalysisError("EVIDENCE_CONFLICT")
             if isinstance(error, BudgetExhausted):
                 error = AnalysisError(str(error))
             elif isinstance(error, LLMError):
                 error = AnalysisError("ANALYSIS_SLICE_EXHAUSTED" if error.code == "LLM_TIMEOUT" else "ANALYSIS_UPSTREAM")
             terminal = isinstance(error, AnalysisError) and (
-                error.code in ("CONTEXT_BUDGET_EXCEEDED", "UNSAFE_SOURCE_DATA", "INVALID_MODEL_OUTPUT", "UNKNOWN_TOOL")
+                error.code in ("CONTEXT_BUDGET_EXCEEDED", "UNSAFE_SOURCE_DATA", "INVALID_MODEL_OUTPUT", "UNKNOWN_TOOL", "EVIDENCE_CONFLICT")
                 or error.code.endswith("_BUDGET_EXHAUSTED")
             )
             if terminal:

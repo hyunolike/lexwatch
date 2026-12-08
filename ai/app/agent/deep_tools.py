@@ -6,7 +6,7 @@ import time
 
 from deepagents.backends import StateBackend
 from deepagents.middleware.filesystem import FilesystemMiddleware
-from deepagents.backends.utils import create_file_data
+from deepagents.backends.utils import create_file_data, file_data_to_string
 from langchain.agents.middleware import AgentMiddleware
 from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
@@ -53,6 +53,13 @@ class NotesBackend(StateBackend):
     def edit(self, file_path, old_string, new_string, replace_all=False):
         self._path(file_path, True)
         public_state([old_string,new_string])
+        existing = self._read_files().get(file_path)
+        if existing is not None:
+            text = file_data_to_string(existing)
+            count = text.count(old_string) if replace_all else min(1, text.count(old_string))
+            projected = len(text.encode()) + count * (len(new_string.encode()) - len(old_string.encode()))
+            if projected > STATE_LIMIT:
+                raise AnalysisError('CONTEXT_BUDGET_EXCEEDED')
         return super().edit(file_path,old_string,new_string,replace_all)
 
     def _send_files_update(self, update):
@@ -87,6 +94,11 @@ def merge_calls(left, right):
     return [{**value,'seq':i+1} for i,value in enumerate(merged.values())]
 
 
+def business_call_id(runtime, call_id):
+    namespace = runtime.config.get('configurable', {}).get('checkpoint_ns', '')
+    return hashlib.sha256(namespace.encode()).hexdigest()[:24] + ':' + call_id
+
+
 class BoundedTools(AgentMiddleware):
     def __init__(self, budget, deadline):
         self.budget,self.deadline=budget,deadline
@@ -110,7 +122,7 @@ class BoundedTools(AgentMiddleware):
         call=request.tool_call
         if call['name'] not in {x['function']['name'] for x in TOOL_SCHEMAS}:
             # Do not copy generated prose or raw task prompts into business tool summaries.
-            record={'call_id':call['id'],'seq':1,'tool':call['name'],'args':{},'result_summary':'작업 완료','evidence_ids':[]}
+            record={'call_id':business_call_id(request.runtime, call['id']),'seq':1,'tool':call['name'],'args':{},'result_summary':'작업 완료','evidence_ids':[]}
             updates['calls']=[*updates.get('calls',[]),record]
         return Command(update=updates, goto=result.goto, resume=result.resume, graph=result.graph)
 
@@ -132,8 +144,13 @@ def source_tools(req, budget):
                     found,ids,summary=[],[],f'오류: {type(error).__name__}'
                 data=[e.model_dump(mode='json') for e in found]
                 public_state(data)
-                evidence_index([*req.evidence,*(Evidence.model_validate(x) for x in runtime.state.get('acquired',[])),*found],law=req.law)
-                record={'call_id':runtime.tool_call_id,'seq':1,'tool':name,'args':kwargs,'result_summary':summary,'evidence_ids':ids}
+                try:
+                    evidence_index([*req.evidence,*(Evidence.model_validate(x) for x in runtime.state.get('acquired',[])),*found],law=req.law)
+                except ValueError as error:
+                    if str(error) == 'EVIDENCE_CONFLICT':
+                        raise AnalysisError('EVIDENCE_CONFLICT') from None
+                    raise
+                record={'call_id':business_call_id(runtime, runtime.tool_call_id),'seq':1,'tool':name,'args':kwargs,'result_summary':summary,'evidence_ids':ids}
                 return Command(update={'acquired':data,'calls':[record],'files':evidence_files(found),'messages':[ToolMessage(json.dumps(data,ensure_ascii=False),tool_call_id=runtime.tool_call_id)]})
             return run
         tools.append(StructuredTool.from_function(name=spec['name'],description=spec['description'],args_schema=spec['parameters'],coroutine=make(spec['name'])))

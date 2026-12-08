@@ -13,6 +13,7 @@ from app.agent.deep_state import public_state
 from app.agent.hooks import observe_attempts
 from app.agent.privacy import require_public
 from app.errors import AnalysisError
+from app.providers.llm.base import OutputInvalid
 
 
 class ProviderChatModel(BaseChatModel):
@@ -69,14 +70,19 @@ class ProviderChatModel(BaseChatModel):
         if time.monotonic() >= self.deadline:
             raise AnalysisError('ANALYSIS_SLICE_EXHAUSTED')
         await self.budget.reserve('models')
-        with observe_attempts(self.budget, self.node):
-            reply = await self.provider.chat(wire, tools=kwargs.get('tools'), response_format=kwargs.get('response_format'), deadline=self.deadline)
+        try:
+            with observe_attempts(self.budget, self.node):
+                reply = await self.provider.chat(wire, tools=kwargs.get('tools'), response_format=kwargs.get('response_format'), deadline=self.deadline)
+        except OutputInvalid:
+            raise AnalysisError('INVALID_MODEL_OUTPUT') from None
         if len(reply.tool_calls) > 1:
             # Reject the complete batch; never silently drop calls or fan out a task alongside another tool.
             raise AnalysisError('INVALID_MODEL_OUTPUT')
         previous = {c['id'] for m in messages if isinstance(m, AIMessage) for c in m.tool_calls}
         calls = []
         for call in reply.tool_calls:
+            if type(call.arguments) is not dict or type(call.id) is not str or not call.id or type(call.name) is not str:
+                raise AnalysisError('INVALID_MODEL_OUTPUT')
             call_id = call.id
             if call_id in previous:
                 call_id = f'{call_id}_{len(messages)}'

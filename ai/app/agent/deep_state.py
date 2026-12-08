@@ -31,17 +31,24 @@ def _pack(value):
 
 
 def _unpack(value):
-    if not isinstance(value, dict):
+    if value is None or type(value) in (str, bool, int):
         return value
+    if type(value) is float and math.isfinite(value):
+        return value
+    if type(value) is not dict or type(value.get('t')) is not str:
+        raise ValueError('invalid public checkpoint envelope')
     kind = value['t']
-    if kind == 'dict':
+    if kind == 'dict' and set(value) == {'t','v'} and type(value['v']) is dict:
         return {k: _unpack(v) for k, v in value['v'].items()}
-    if kind in ('list', 'tuple'):
+    if kind in ('list', 'tuple') and set(value) == {'t','v'} and type(value['v']) is list:
         result = [_unpack(v) for v in value['v']]
         return tuple(result) if kind == 'tuple' else result
-    if kind == 'message':
-        return _MESSAGES[value['k']](**_unpack(value['v']))
-    if kind == 'send':
+    if kind == 'message' and set(value) == {'t','k','v'} and type(value['k']) is str and value['k'] in _MESSAGES:
+        body = _unpack(value['v'])
+        if type(body) is not dict:
+            raise ValueError('invalid message body')
+        return _MESSAGES[value['k']](**body)
+    if kind == 'send' and set(value) == {'t','node','arg'} and type(value['node']) is str:
         return Send(value['node'], _unpack(value['arg']))
     raise ValueError('unknown public checkpoint type')
 
@@ -71,5 +78,5 @@ class PublicSerializer:
             packed = json.loads(blob)
             require_public(packed)
             return _unpack(packed)
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, RecursionError):
             raise AnalysisError('UNSAFE_SOURCE_DATA', 409) from None
