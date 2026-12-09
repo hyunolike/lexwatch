@@ -14,6 +14,7 @@ export const mailStateLabel = (state: string) => ({ Sending: "발송 처리 중"
 export function shouldPollReceipt(run: Pick<MailTrialRun, "mailState" | "createdAt">, now: number, expiresAt: number) {
   return ["Sent", "SendUnknown"].includes(run.mailState) && now < expiresAt && now - Date.parse(run.createdAt) < 120_000;
 }
+export const hasUnconfirmedSend = (runs: Pick<MailTrialRun, "mailState">[], lostResponse: boolean) => lostResponse || runs.some(run => run.mailState === "SendUnknown" || run.mailState === "Sending");
 export class MailTrialError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -32,6 +33,10 @@ export class MailTrialClient {
   constructor(private readonly onExpired: (wasConnected: boolean) => void) {}
   attach(csrf: string) { this.csrf = csrf; this.generation++; }
   clear() { const wasConnected = this.csrf !== null; this.csrf = null; this.generation++; this.onExpired(wasConnected); }
+  async disconnect() {
+    try { await this.request("/logout", { method: "POST" }); this.clear(); }
+    catch (error) { if (!(error instanceof MailTrialError && error.status === 401)) throw error; }
+  }
   async request<T>(path: string, options: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
     if (!path.startsWith("/") || path.startsWith("//")) throw new MailTrialError(400, "INVALID_REQUEST", "요청 경로가 올바르지 않습니다.");
     const method = options.method ?? "GET"; const generation = this.generation;

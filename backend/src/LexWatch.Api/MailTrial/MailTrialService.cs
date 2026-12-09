@@ -50,6 +50,7 @@ public sealed class MailTrialService(MailTrialQuota quota,TimeProvider time,IGma
                 var sent=await gmail.SendAsync(token,run.Message,linked.Token);
                 lock(s.Sync){s.RequireActive();run.SentId=sent;run.MailState="Sent";}
             }
+            catch(MailTrialFailure e) when(e.Status==401) {s.Close();throw;}
             catch(MailTrialFailure e)
             {lock(s.Sync){s.RequireActive();run.Error=e;run.MailState=e.Uncertain?"SendUnknown":"Failed";}}
             lock(s.Sync){s.RequireActive();return Dto(run);}
@@ -79,6 +80,7 @@ public sealed class MailTrialService(MailTrialQuota quota,TimeProvider time,IGma
                 return Dto(run);
             }
         }
+        catch(MailTrialFailure e) when(e.Status==401) {s.Close();throw;}
         catch(MailTrialFailure e)
         {lock(s.Sync){s.RequireActive();run.Error=e;return Dto(run);}}
         finally {lock(s.Sync)run.Checking=false;}

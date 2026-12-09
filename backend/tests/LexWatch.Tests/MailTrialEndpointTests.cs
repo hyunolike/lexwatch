@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using LexWatch.Api.MailTrial;
 using LexWatch.Api.Observability;
+using LexWatch.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LexWatch.Tests;
 
@@ -40,6 +43,22 @@ public class MailTrialEndpointTests(PostgresFixture pg):IAsyncLifetime
         (await h.Client.PostAsync("/api/mail-trial/logout",null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized,(await h.Client.GetAsync($"/api/mail-trial/runs/{id}")).StatusCode);
     }
+    [Fact]
+    public async Task Provider_401_deletes_browser_cookie_and_cannot_be_restored_by_refresh()
+    {
+        using var h=new MailTrialAuthHarness(pg.ConnectionString);await h.Callback(await h.Start());
+        var session=await h.Client.GetFromJsonAsync<JsonElement>("/api/mail-trial/session");
+        h.Client.DefaultRequestHeaders.Add("X-Mail-Trial-CSRF",session.GetProperty("csrf").GetString());
+        h.Gateway.SendFailure=new(401,"GMAIL_RECONNECT_REQUIRED","다시 연결");
+        var response=await h.Client.PostAsJsonAsync("/api/mail-trial/send",new{requestId=Guid.NewGuid(),scenarioId="new-clear"});
+        Assert.Equal(HttpStatusCode.Unauthorized,response.StatusCode);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"),v=>v.StartsWith("__Host-lw-mail=;") && v.Contains("expires=",StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(HttpStatusCode.Unauthorized,(await h.Client.GetAsync("/api/mail-trial/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await h.Client.PostAsJsonAsync("/api/mail-trial/send",new{requestId=Guid.NewGuid(),scenarioId="new-clear"})).StatusCode);
+        await using var scope=h.Factory.Services.CreateAsyncScope();
+        Assert.Single(await scope.ServiceProvider.GetRequiredService<LexWatchDb>().Set<MailTrialAttempt>().ToArrayAsync());
+    }
+
     [Fact]
     public async Task Disabled_setup_preserves_virtual_demo_and_does_not_offer_connection()
     {

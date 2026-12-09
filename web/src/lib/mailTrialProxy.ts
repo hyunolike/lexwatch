@@ -55,7 +55,8 @@ export async function proxyMailTrial(request: Request, segments: string[], confi
   if (request.method === "POST") headers.set("Origin", config.origin);
   const csrf = request.headers.get("X-Mail-Trial-CSRF"); if (csrf && csrf.length <= 128) headers.set("X-Mail-Trial-CSRF", csrf);
   const cookie = (request.headers.get("Cookie") ?? "").split(";").map(s => s.trim()).filter(s => {
-    const separator = s.indexOf("="); return separator > 0 && separator <= 256 && s.length <= 4096 && ownedCookie(s.slice(0, separator)) && !/[\r\n]/.test(s);
+    // ASP.NET protects the nonce inside its cookie NAME (currently 323 chars).
+    const separator = s.indexOf("="); return separator > 0 && s.length <= 4096 && ownedCookie(s.slice(0, separator)) && !/[\r\n]/.test(s);
   }).join("; ");
   if (cookie) headers.set("Cookie", cookie);
   let body: Uint8Array<ArrayBuffer> | undefined;

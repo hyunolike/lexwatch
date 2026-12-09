@@ -2,6 +2,7 @@ using LexWatch.Api.Intake;
 using LexWatch.Api.MailTrial;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LexWatch.Tests;
 
@@ -131,6 +132,42 @@ public class MailTrialServiceTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Disabling_Gmail_does_not_disable_expired_attempt_cleanup()
+    {
+        await using(var db=pg.CreateDb())
+        {
+            db.Add(new MailTrialAttempt {AccountHash=_options.Hash("account","old"),RequestHash=_options.Hash("request","old"),At=_time.GetUtcNow().AddHours(-25)});
+            await db.SaveChangesAsync();
+        }
+        await using var services=new ServiceCollection().AddScoped(_=>pg.CreateDb()).AddSingleton<TimeProvider>(_time).AddSingleton(_options with {Enabled=false}).AddScoped<MailTrialQuota>().BuildServiceProvider();
+        var worker=new MailTrialCleanup(Store(),services.GetRequiredService<IServiceScopeFactory>());
+        await worker.SweepOnceAsync(default);
+        await using var check=pg.CreateDb();Assert.Empty(await check.Set<MailTrialAttempt>().ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task Gmail_401_invalidates_server_session_before_any_further_quota_reservation()
+    {
+        var store=Store();var connection=Connect(store);var gateway=new TrialGateway {SendFailure=new(401,"GMAIL_RECONNECT_REQUIRED","만료")};
+        await using var db=pg.CreateDb();var service=new MailTrialService(new(db,_time,_options),_time,gateway);
+        await Assert.ThrowsAsync<MailTrialFailure>(()=>service.SendAsync(connection.Session,Guid.NewGuid(),"new-clear",default));
+        Assert.Null(store.Resolve(connection.Cookie));
+        Assert.Equal(401,(await Assert.ThrowsAsync<MailTrialFailure>(()=>service.SendAsync(connection.Session,Guid.NewGuid(),"new-clear",default))).Status);
+        Assert.Single(await db.Set<MailTrialAttempt>().ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task Receipt_401_also_closes_the_server_connection()
+    {
+        var store=Store();var connection=Connect(store);var gateway=new TrialGateway();
+        await using var db=pg.CreateDb();var service=new MailTrialService(new(db,_time,_options),_time,gateway);
+        var sent=await service.SendAsync(connection.Session,Guid.NewGuid(),"new-clear",default);
+        gateway.FindFailure=new(401,"GMAIL_RECONNECT_REQUIRED","만료");
+        await Assert.ThrowsAsync<MailTrialFailure>(()=>service.CheckAsync(connection.Session,sent.Id,default));
+        Assert.Null(store.Resolve(connection.Cookie));Assert.Throws<MailTrialFailure>(()=>service.List(connection.Session));
+    }
+
+    [Fact]
     public async Task Failed_send_counts_as_an_attempt_and_cannot_create_intake()
     {
         var session=Connect(Store()).Session;var gateway=new TrialGateway {SendFailure=new(403,"GMAIL_ACCESS_DENIED","권한 없음")};
@@ -144,8 +181,8 @@ public class MailTrialServiceTests(PostgresFixture pg) : IAsyncLifetime
 
 internal sealed class TrialGateway : IGmailTrialGateway
 {
-    public int Sends;public string? Receipt;public MailTrialFailure? SendFailure;public Func<Task>? BeforeSend;
+    public int Sends;public string? Receipt;public MailTrialFailure? SendFailure;public MailTrialFailure? FindFailure;public Func<Task>? BeforeSend;
     public async Task<string> SendAsync(string token,MailTrialMessage message,CancellationToken ct)
     {Interlocked.Increment(ref Sends);if(BeforeSend is not null)await BeforeSend();if(SendFailure is not null)throw SendFailure;return "sent-only";}
-    public Task<string?> FindInboxAsync(string token,MailTrialMessage message,string? sentId,CancellationToken ct)=>Task.FromResult(Receipt);
+    public Task<string?> FindInboxAsync(string token,MailTrialMessage message,string? sentId,CancellationToken ct)=>FindFailure is {} failure?Task.FromException<string?>(failure):Task.FromResult(Receipt);
 }

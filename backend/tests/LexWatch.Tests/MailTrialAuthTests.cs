@@ -4,12 +4,15 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Diagnostics;
 using LexWatch.Api.MailTrial;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +25,21 @@ namespace LexWatch.Tests;
 [Collection("pg")]
 public class MailTrialAuthTests(PostgresFixture pg)
 {
+    [Fact]
+    public async Task Actual_framework_cookies_pass_the_typescript_Bff_and_create_a_session()
+    {
+        using var h=new MailTrialAuthHarness(pg.ConnectionString,network:true);
+        var root=new DirectoryInfo(AppContext.BaseDirectory);
+        while(root is not null && !Directory.Exists(Path.Combine(root.FullName,"web")))root=root.Parent;
+        Assert.NotNull(root);
+        var start=new ProcessStartInfo("node") {RedirectStandardOutput=true,RedirectStandardError=true};
+        start.ArgumentList.Add("--experimental-strip-types");start.ArgumentList.Add(Path.Combine(root.FullName,"web/scripts/mail-trial-oidc-roundtrip.mjs"));
+        start.Environment["TRIAL_TEST_ORIGIN"]=h.Options.Origin;start.Environment["TRIAL_TEST_GATEWAY"]=h.Options.GatewayKey;
+        start.Environment["TRIAL_TEST_UPSTREAM"]=h.Factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var child=Process.Start(start)!;var output=child.StandardOutput.ReadToEndAsync();var error=child.StandardError.ReadToEndAsync();
+        await child.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token);
+        Assert.True(child.ExitCode==0,await error);Assert.Contains("\"sessionStatus\":200",await output);
+    }
     [Fact]
     public async Task Valid_code_uses_pkce_fixed_callback_and_only_an_opaque_cookie()
     {
@@ -85,19 +103,22 @@ internal sealed class MailTrialAuthHarness : IDisposable
     public bool VerifierWasPresent;
     public Exception? RemoteFailure;
     public MailTrialOptions Options=MailTrialSessionTests.Options();
+    public TrialGateway Gateway {get;}=new() {Receipt="inbox"};
     public WebApplicationFactory<Program> Factory {get;}
     public HttpClient Client {get;}
-    public MailTrialAuthHarness(string connection)
+    public MailTrialAuthHarness(string connection,bool network=false)
     {
         Environment.SetEnvironmentVariable("DATABASE_URL",connection);
         Factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>b.ConfigureTestServices(s=>
         {
             s.RemoveAll<IHostedService>();s.RemoveAll<MailTrialOptions>();s.AddSingleton(_=>Options);
-            s.RemoveAll<IGmailTrialGateway>();s.AddSingleton<IGmailTrialGateway>(new TrialGateway {Receipt="inbox"});
+            s.RemoveAll<IGmailTrialGateway>();s.AddSingleton<IGmailTrialGateway>(Gateway);
             s.PostConfigure<OpenIdConnectOptions>(MailTrialAuth.Scheme,o=>
             {
                 var safeFailure=o.Events.OnRemoteFailure;
                 o.Events.OnRemoteFailure=ctx=>{RemoteFailure=ctx.Failure;return safeFailure(ctx);};
+                var redirect=o.Events.OnRedirectToIdentityProvider;
+                o.Events.OnRedirectToIdentityProvider=async ctx=>{await redirect(ctx);_nonce=ctx.ProtocolMessage.Nonce;};
                 var key=new RsaSecurityKey(_rsa){KeyId="trial-test-key"};
                 var config=new OpenIdConnectConfiguration {Issuer="https://accounts.google.com",AuthorizationEndpoint="https://accounts.google.com/o/oauth2/v2/auth",TokenEndpoint="https://oauth2.googleapis.com/token"};
                 config.SigningKeys.Add(key);o.ConfigurationManager=new StaticConfigurationManager<OpenIdConnectConfiguration>(config);
@@ -117,6 +138,7 @@ internal sealed class MailTrialAuthHarness : IDisposable
                 }));
             });
         }));
+        if(network)Factory.UseKestrel(k=>k.Listen(System.Net.IPAddress.Loopback,0));
         Client=NewClient();
     }
     public HttpClient NewClient()

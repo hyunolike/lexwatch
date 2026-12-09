@@ -26,7 +26,10 @@ public static class MailTrialBoundary
             await next(ctx);
         }
         catch(MailTrialFailure e) when(!ctx.Response.HasStarted)
-        {ctx.Response.StatusCode=e.Status;await ctx.Response.WriteAsJsonAsync(new{code=e.Code,message=e.Message,uncertain=e.Uncertain});}
+        {
+            if(e.Status==401)ctx.Response.Cookies.Delete(MailTrialAuth.CookieName(options),MailTrialAuth.CookieOptions(options));
+            ctx.Response.StatusCode=e.Status;await ctx.Response.WriteAsJsonAsync(new{code=e.Code,message=e.Message,uncertain=e.Uncertain});
+        }
         catch(BadHttpRequestException) when(!ctx.Response.HasStarted)
         {ctx.Response.StatusCode=400;await ctx.Response.WriteAsJsonAsync(new{code="INVALID_REQUEST",message="요청 형식이 올바르지 않습니다."});}
         catch(Exception) when(!ctx.Response.HasStarted)

@@ -1,6 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { MailTrialClient, MailTrialError, mailStateLabel, shouldPollReceipt, trialErrorMessage, TRIAL_COPY } from "./mailTrial";
+import { MailTrialClient, MailTrialError, mailStateLabel, shouldPollReceipt, trialErrorMessage, hasUnconfirmedSend, TRIAL_COPY } from "./mailTrial";
 afterEach(() => vi.unstubAllGlobals());
+it("disconnect is sent even during a slow receipt poll and invalidates its response", async () => {
+  let finish!: (r: Response) => void;
+  const fetcher = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; })).mockResolvedValueOnce(new Response(null,{status:204}));
+  vi.stubGlobal("fetch",fetcher);const expired=vi.fn();const client=new MailTrialClient(expired);client.attach("csrf");
+  const pending=client.request("/runs/id/check",{method:"POST"});await client.disconnect();
+  expect(fetcher.mock.calls[1][0]).toBe("/api/mail-trial/logout");expect(expired).toHaveBeenCalledWith(true);
+  finish(Response.json({mailState:"Received"}));await expect(pending).rejects.toMatchObject({status:401});
+});
+it("unresolved SendUnknown survives reload and warns before an additional send", () => {
+  expect(hasUnconfirmedSend([{mailState:"SendUnknown"}],false)).toBe(true);
+  expect(hasUnconfirmedSend([{mailState:"Received"}],true)).toBe(true);
+  expect(hasUnconfirmedSend([{mailState:"Received"}],false)).toBe(false);
+});
 
 it("real delivery and fictional relationship checks have distinct labels", () => {
   expect(mailStateLabel("Sent")).toContain("수신 미확인");

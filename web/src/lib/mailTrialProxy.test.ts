@@ -5,6 +5,13 @@ const config = { origin: "https://web.example", gatewayKey: "server-only-gateway
 const request = (path: string, init?: RequestInit) => new Request(`https://web.example/api/mail-trial/${path}`, init);
 
 describe("private mail trial proxy", () => {
+  it("forwards the full framework-sized protected nonce cookie on callback", async () => {
+    const nonceName = ".AspNetCore.OpenIdConnect.Nonce.lw-mail." + "A".repeat(286);
+    expect(nonceName.length).toBeGreaterThan(256);
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/intake?mode=real" } }));
+    await proxyMailTrial(request("oauth/callback?code=fixture&state=fixture", { headers: { Cookie: `${nonceName}=N` } }), ["oauth", "callback"], config, fetcher);
+    expect(new Headers(fetcher.mock.calls[0][1].headers).get("Cookie")).toBe(`${nonceName}=N`);
+  });
   it.each(["../intake", "%2e%2e/intake", "runs/a%2fb", "https://evil.example", "runs", "send"]) ("rejects unknown paths or methods: %s", async path => {
     const fetcher = vi.fn();
     const method = path === "runs" ? "POST" : "GET";
