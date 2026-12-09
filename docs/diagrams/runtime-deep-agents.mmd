@@ -1,0 +1,31 @@
+flowchart TB
+  accTitle: 선택한 분석 모드의 실행과 복구
+  accDescr: .NET이 입력을 고정하고 선택한 하나의 Python 실행 모드를 호출한다. 현재 LangGraph 운영과 활성화 보류인 Deep Agents는 모드별 체크포인트를 사용한다. Deep Agents의 부모와 자식은 같은 예산을 공유한다. 결과 저장과 승인은 .NET이 담당한다.
+  fixed[".NET · StepRun ID와 입력 고정"] --> select{"선택한 실행 모드 하나"}
+  select -->|현재 운영 langgraph| decide
+  select -.->|deepagents · 활성화 보류| parent
+  select -->|legacy · 기본 설정 / 복귀| legacy["횟수와 시간이 제한된 기존 루프"]
+  subgraph active["LangGraph · 현재 운영"]
+    decide["판단"] -->|추가 자료 필요| tool["읽기 전용 원문 조회"]
+    tool -->|조회 결과| decide
+    decide -->|초안 후보| verify["공통 원문과 인용 검증"]
+    verify -->|보완 가능| repair["보완 최대 1회"]
+    repair --> verify
+  end
+  subgraph pending["Deep Agents · 구현 완료 / 운영 활성화 보류"]
+    parent["주 에이전트 · 필요 시 계획"] -->|선택적 한 단계 위임| child["source-researcher\n원문 조회 · 재위임과 메모 쓰기 금지"]
+    child -->|실제 확보한 Evidence와 호출 기록| parent
+    parent --> candidate["초안 후보 정규화"]
+    parent --- files["상태 안의 가상 파일\n/evidence/ 읽기 전용\n/notes/ 주 에이전트만 쓰기"]
+    candidate --> verifyDeep["같은 원문과 인용 검증\n보완 최대 1회"]
+  end
+  active -.->|완료 상태 저장| storage[("PostgreSQL\n모드별 체크포인트 · 누적 예산\n모델 6 · 공급자 12 · 도구 8 · HTTP 12")]
+  pending -.->|부모와 자식 상태 저장| storage
+  verify -->|검증 통과 또는 보류| result["Python 분석 응답"]
+  verifyDeep -->|검증 통과 또는 보류| result
+  legacy --> result
+  result --> save[".NET · 소유권과 원문 충돌 재확인\n결과 저장 · 사람 승인"]
+  note["같은 ID와 고정 입력으로 재개\n모드 전환에도 예산을 초기화하지 않음\n저장 전 외부 호출은 반복될 수 있음"]
+  storage --- note
+  classDef held fill:#fff3d7,stroke:#ca8c21,color:#503b16
+  class parent,child,candidate,verifyDeep,files held
