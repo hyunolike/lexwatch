@@ -1,0 +1,29 @@
+flowchart TB
+  accTitle: 이전 LangGraph와 현재 Deep Agents의 직접 비교
+  accDescr: 이전 운영은 단일 에이전트의 도구 선택과 조회를 그래프로 실행했다. 현재는 LangGraph 위에서 Deep Agents를 실행하며 필요 시 계획과 한 단계 원문 조사 위임, 가상 메모를 사용한다. 공유 예산과 공통 검증, .NET 저장 및 사람 승인은 유지한다.
+  subgraph before["이전 운영 · LangGraph"]
+    direction TB
+    decide["도구 선택"] --> read["원문 조회"] --> decide
+    decide --> candidate["초안 후보"] --> verify["공통 원문·인용 검증"]
+    checkpoint["완료 지점 저장 · 재개"] -.- decide
+  end
+  subgraph after["현재 운영 · Deep Agents"]
+    direction TB
+    plan["조사 · 필요 시 계획"] --> choice{"원문 조회 방식"}
+    choice --> direct["직접 조회"]
+    choice --> task["source-researcher에 위임"]
+    task --> actual["읽기 전용 원문 조회 · 재위임 금지"]
+    direct --> submit["JSON 본문 또는 부모 전용 제출 도구"]
+    actual --> submit
+    submit --> sameverify["같은 공통 원문·인용 검증"]
+    notes["가상 원문 /evidence/ · 부모 가상 메모 /notes/"] -.- plan
+    foundation["LangGraph 기반 · 부모와 자식의 완료 지점 저장 및 재개"] -.- plan
+  end
+  before -->|조사 계획 · 위임 · 가상 메모 추가| after
+  verify --> business["모든 모드: .NET 최종 저장 · 사람 검토 및 승인"]
+  sameverify --> business
+  budget["같은 분석의 누적 예산 공유 · 모드 변경으로 초기화하지 않음"] -.- before
+  budget -.- after
+  limit["위임은 선택 · 법률 정확도나 속도 향상을 입증한 비교가 아님"] -.- after
+  classDef current fill:#e0f3e9,stroke:#438463,color:#244e38
+  class plan,choice,direct,task,actual,submit,sameverify,notes current

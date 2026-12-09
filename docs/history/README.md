@@ -4,6 +4,8 @@
 
 ## 이전 README
 
+- [2026-12-09 운영 비교 개편 전 보관본](README-before-production-comparison-2026-12-09.md): `7534500` 기준 전체 README와 Deep Agents 활성화 직후 그림을 보존했다. LangGraph와의 직접 비교 및 현재 시스템 구조도를 새로 추가하기 전 기록이며 상대 링크만 조정했다.
+
 - [2026-12-09 Deep Agents 활성화 반영 전 보관본](README-before-deep-agents-activation-2026-12-09.md): `b781d9e` 기준 README 전문과 보류 당시 그림을 보존했다. 당시 설명과 수치를 유지하고 상대 링크만 조정했다.
 - [2026-12-09 Deep Agents 그림 개편 전 보관본](README-before-deep-agents-visual-refresh-2026-12-09.md): `f73d38b` 시점의 전체 README. 이전 LangGraph 설명과 Deep Agents 구현 및 활성화 보류 기록을 함께 보존했으며 상대 링크만 조정했다. 당시 그림 파일도 그대로 남겼다.
 - [2026-12-09 구성 개편 전 보관본](README-before-audience-refresh-2026-12-09.md): `4779b6f` 시점의 전체 README. LangGraph 운영 전환과 3D 전후 비교 그림을 포함한다. 서비스 소개와 설계 설명의 순서를 재구성하기 전 내용을 보존했으며, 상대 링크만 보관 위치에 맞췄다.
@@ -36,6 +38,8 @@
 이후 README를 현재 상태 중심으로 정리하고 배너, 시스템 구조, 업무 흐름, 분석 실행과 에이전트 변화 그림을 새로 제작했다. [그림과 생성 프롬프트](../diagrams/deep-agents-3d-illustrations.md)
 
 [현재 운영 상태 그림](../diagrams/deep-agents-active-3d-illustrations.md)과 [보류 당시 그림](../diagrams/deep-agents-3d-illustrations.md)은 별도 파일이며 이전 자산을 덮어쓰지 않았다.
+
+운영 전환 뒤에는 [LangGraph와 Deep Agents 직접 비교](../images/langgraph-vs-deep-agents-production-2026-12-09.png)와 [현재 시스템 구조도](../images/system-production-deep-agents-2026-12-09.png)를 새로 제작했다. [제작 기록과 편집 원본](../diagrams/production-deep-agents-illustrations.md)에 그림의 근거와 프롬프트를 연결했다. 직전 그림은 위 보관본에서 확인할 수 있다.
 
 | 이전 그림 | 보존된 원본과 설명 |
 |---|---|
