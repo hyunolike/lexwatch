@@ -92,3 +92,9 @@ flowchart LR
 핵심 대상은 `ai/app/agent/`의 하네스·모델 어댑터·공개 직렬화와 공통 검증, `runtime.py`와 `loop.py`, `main.py`, `AnalysisInfo`, 기존 공급자 포트 및 관련 테스트다. 의존성은 `ai/pyproject.toml`, `ai/uv.lock`에서 고정한다. 계약 산출물과 `.NET AnalyzeStep.StageSummary`를 함께 수정한다. 환경 예시, Compose와 런북 및 README도 새 모드를 설명해야 한다.
 
 구현 순서는 [실행 계획](plan.md)에 기록한다. SDK의 중첩 복구와 상태 codec이 실제로 검증되기 전에는 기존 운영 모드를 바꾸지 않는다.
+
+## 운영 출력 호환성 보완 (2026-12-09)
+
+실제 Groq는 최종 후보를 등록되지 않은 `JSON` 함수 호출로 만들어 HTTP 400을 반환했다. 메시지 ID 연결은 정상이며 프롬프트만 바꾼 실험은 재현성을 확보하지 못했다. 부모 하네스에 스키마가 있는 후보 제출 도구 `JSON`을 정식 등록한다. 이 도구는 업무 저장이나 승인 도구가 아니다. SDK의 `return_direct`로 조사 루프만 끝내고 공개 JSON 후보를 상태에 남긴 뒤 기존 candidate/verify/repair를 실행한다. 자식에게는 등록하지 않는다.
+
+제출 도구도 `BoundedTools`를 통해 도구 8회 예산을 차감하고 공개 데이터 및 1MiB 저장 경계를 적용한다. 일반 JSON 본문 반환도 계속 지원한다. API 계약, 공급자와 모델 설정, 6회 모델 및 12회 물리 요청 한도는 유지한다. 원문이 없는 후보와 잘못된 인용은 제출에 성공해도 초안 보류 대상이다. `return_direct`가 원문 검증이나 .NET 승인을 생략하면 불합격이다.

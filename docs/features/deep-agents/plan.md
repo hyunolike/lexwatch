@@ -82,3 +82,17 @@
 Task 1 covers model/serialization; Task 2 harness/guarded sources; Task 3 mode and API; Task 4 recovery, evaluation and rollout. Progress, test evidence and justified interface adjustments are recorded in this plan's SDD ledger and summarized in [tasks](tasks.md). Deployment reports are feature artifacts, not a worklog.
 
 Task 4 rollout status: PR/merge/deploy completed, but live-provider quota and final-output failures prevented the final draft and .NET activation gates. Production returned to langgraph. See the production report; do not mark the remaining rollout step complete.
+
+## Task 5: Native final candidate submission compatibility
+
+Regression: Groq rejects an undeclared `JSON` call after delegated research. Register a schema-backed, parent-only return_direct output tool and normalize its public candidate into the unchanged common verifier. Existing plain JSON output remains supported. Do not parse/replay provider error payloads or change provider/model/billing/budgets.
+
+- [x] RED real harness tests for declared native JSON submission, no extra finalization model turn, common invalid-citation handling and charged tool budget.
+- [x] Implement parent-only submitted candidate state and validated return_direct tool. Verify native and plain paths plus actual PostgreSQL recovery/replay.
+- [x] Replay recorded public parent messages with real Groq; verify registered tool output and common source checks, then run full Python suite and same 40-case contract evaluation.
+- [x] Independent focused review of return_direct boundary, native schema, persisted public state and budget handling.
+- [ ] PR/CI/merge/deploy; drain and activate deepagents, verify actual restart/replay and .NET single-draft persistence, rollback/reactivation while preserving schedules. Record actual outcomes; retain langgraph if gates fail.
+
+### Task 5 operating-provider ruling
+
+Repeated production preflight still returns Cloudflare HTTP429/error4006 (daily free allocation exhausted). For actual activation, explicitly select the already-configured Groq provider with `LLM_PROVIDER=groq` instead of retrying the unavailable primary on each new instance. Preserve the configured Groq model, both provider credentials, billing, and all budgets. This is an operating routing override, not a new provider implementation. Record the old selector (`auto`) and final selector; keep it through rollback/reactivation so restart validation uses the available provider without priming a circuit-breaker. Cost: automatic primary recovery/failover is not used until the operator verifies Cloudflare and restores `auto`. Production verification must still pass from a fresh process under the same limits.
