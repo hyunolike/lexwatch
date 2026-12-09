@@ -36,3 +36,5 @@ AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .v
 기존 40개 계약 사례는 제출 보완 후에도 40/40이며 [별도 결과](../../../eval/results/deepagents_contract_v3_submission_2026-12-09.json)로 보존했다. 실제 Groq 격리 분석과 완료 응답 재사용이 통과했다. 모델6/물리요청9/도구4/HTTP1, 50.63초였다. 운영 활성화와 실제 재시작 검증은 이 보완 코드를 병합·배포한 뒤 진행한다.
 
 출력 보완 최종 Python 회귀 결과는 실제 PostgreSQL에서 315개 통과, 생략 0개다.
+
+운영 전환에서는 계속 일일 한도 소진을 반환하는 Cloudflare의 반복 재시도를 피하도록 이미 연결된 Groq를 명시 선택한다. 기존 Groq 모델과 키, 과금 및 분석 예산은 유지한다. 원래 선택값 `auto`를 기록하며, 자동 공급자 경로 복원은 Cloudflare 정상화 후 별도 검증한다.

@@ -92,3 +92,7 @@ Regression: Groq rejects an undeclared `JSON` call after delegated research. Reg
 - [x] Replay recorded public parent messages with real Groq; verify registered tool output and common source checks, then run full Python suite and same 40-case contract evaluation.
 - [x] Independent focused review of return_direct boundary, native schema, persisted public state and budget handling.
 - [ ] PR/CI/merge/deploy; drain and activate deepagents, verify actual restart/replay and .NET single-draft persistence, rollback/reactivation while preserving schedules. Record actual outcomes; retain langgraph if gates fail.
+
+### Task 5 operating-provider ruling
+
+Repeated production preflight still returns Cloudflare HTTP429/error4006 (daily free allocation exhausted). For actual activation, explicitly select the already-configured Groq provider with `LLM_PROVIDER=groq` instead of retrying the unavailable primary on each new instance. Preserve the configured Groq model, both provider credentials, billing, and all budgets. This is an operating routing override, not a new provider implementation. Record the old selector (`auto`) and final selector; keep it through rollback/reactivation so restart validation uses the available provider without priming a circuit-breaker. Cost: automatic primary recovery/failover is not used until the operator verifies Cloudflare and restores `auto`. Production verification must still pass from a fresh process under the same limits.
