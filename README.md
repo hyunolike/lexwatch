@@ -4,26 +4,26 @@
 
 # LexWatch
 
-**공포된 법령 개정을 수집하고, 변호사가 검토할 영향 분석 초안과 원문 근거를 준비하는 서비스입니다.**
+**법령 개정의 영향 분석과 의뢰 접수를 돕는 법률 업무지원 서비스입니다.**
 
-법령이 바뀌면 관련 실무그룹을 찾고 변경 조문과 자료를 대조해야 합니다. LexWatch는 자료 수집부터 관련성 분류, 근거 조회, 초안 작성과 자동 검사까지 연결했습니다. 변호사는 문장과 원문을 나란히 확인하고 승인하거나 반려합니다.
+법령이 바뀌면 AI가 공개 원문을 조사하고 영향 분석 초안을 준비합니다. 변호사는 초안과 근거를 대조해 수정하거나 승인 또는 반려합니다.
 
-[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [업무지원 추가 전 README](docs/history/README-before-client-intake-2026-12-09.md)
+의뢰 접수는 **가상 메일 9개 사례**로 체험할 수 있습니다. 기존 사건의 연락은 담당자에게 전달하고, 신규 의뢰는 의뢰인과 상대방의 수임·상담 관계를 확인해 보완과 심사로 연결합니다. 접수 자료를 법령 분석 AI에 전달하지 않습니다.
 
-## 현재 상태
+[**서비스 열기**](https://lexwatch-web.netlify.app) · [**업무지원 체험**](https://lexwatch-web.netlify.app/intake) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-intake-guide-2026-12-09.md)
 
-**현재 운영 분석은 Deep Agents입니다. LangGraph 기반의 복구를 유지하면서 조사 계획과 원문 조사 위임을 사용합니다.**
+## 현재 제공하는 기능
 
-최종 후보 제출의 공급자 호환성을 보완한 뒤 실제 서버 재시작, 같은 분석 재개와 완료 응답 재사용을 확인했습니다. .NET 자동 재시도에서도 입력을 유지하며 초안이 한 건만 저장됐습니다. 실제 LangGraph 복귀와 Deep Agents 재활성화까지 검증했고 수집 예약도 복원했습니다. 운영 모델 공급자는 기존 Groq를 명시 선택했습니다. [운영 전환 검증](docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md)
+| 업무 | 자동으로 처리하는 일 | 사람이 확인하는 일 |
+|---|---|---|
+| 법령 개정 검토 | 공포 법령 수집, 관련 그룹 분류, 공개 원문 조사, 초안과 자동 검사 | 원문 대조, 수정, 승인과 반려. 추가 검토 대상은 파트너 최종 승인 |
+| 의뢰 접수 시연 | 고정 가상 메일의 중복 확인, 당사자와 사건 관계 검사, 배정과 내부 알림 | 신규 의뢰 심사, 정보 보완, 과거 이력의 관련성 검토, 수임 제한 결정 |
 
-| 항목 | 확인한 내용 |
-|---|---|
-| 제공하는 업무 | 법령 개정 검토, 가상 메일의 의뢰 접수와 관계 심사 |
-| 운영 서비스 | Next.js 검토 화면, .NET 업무 API와 워커, Python AI 서비스 |
-| 운영 분석 | `deepagents`: 계획과 원문 조사 위임, LangGraph 체크포인트 재개 |
-| 복귀 경로 | `langgraph`와 `legacy` 유지. 모드 전환에도 누적 예산 보존 |
-| 사람의 역할 | 초안과 근거 대조, 수정, 승인과 반려. 필요한 경우 파트너 최종 승인 |
-| 데모 범위 | 공개 데이터와 데모 역할. 실제 의뢰인 문서와 외부 발송은 제외 |
+법령 영향 분석은 **Deep Agents**로 운영하며 LangGraph의 완료 지점 저장과 재개를 사용합니다. 의뢰 접수는 **.NET의 관계 규칙과 사람 심사**로 처리합니다. 별도 `langgraph`와 `legacy` 분석 모드는 복귀 경로로 유지합니다.
+
+업무지원은 [PR #61](https://github.com/hyunolike/lexwatch/pull/61)로 구현해 `46e3bbc`에서 처음 운영에 반영했습니다. [해당 배포 CI](https://github.com/hyunolike/lexwatch/actions/runs/48239582639)의 웹·API·AI 배포와 운영 샘플을 확인했습니다. Deep Agents는 기존 Groq 모델 선택을 유지했습니다. [분석 운영 전환 기록](docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md)
+
+현재 공개 화면은 로그인 없는 데모 역할을 사용합니다. 실제 메일함 연결과 실제 고객 자료 입력, 외부 발송은 제공하지 않습니다.
 
 [화면 둘러보기](#화면-둘러보기) · [시스템 구조](#시스템-구조) · [업무지원](#의뢰-접수와-관계-확인) · [에이전트의 변화](#에이전트의-변화) · [분석 실행과 복구](#분석-실행과-복구) · [검증 결과와 한계](#검증-결과와-한계) · [로컬 실행](#로컬에서-실행하기)
 
@@ -41,6 +41,45 @@
 | ![그룹별 초안과 검토 상태를 보여 주는 실제 승인 대기함 기록](docs/screenshots/01-approval-queue.png) | ![초안과 원문을 나란히 보여 주는 실제 검토 화면 기록](docs/screenshots/02-draft-detail.png) |
 
 스크린샷은 기존 실제 화면 기록입니다. 관리자는 실행 이력에서 단계별 실패와 재시도, 소요 시간과 모델 공급자를 확인할 수 있습니다. **법안 레이더**에서는 관심 법률의 발의 개정안 진행 단계를 살펴볼 수 있으며, 공포 전 법안의 AI 영향 분석은 수행하지 않습니다. [전체 화면과 사용 가이드](docs/history/README-before-refresh-2026-12-08.md#3분-사용-가이드)
+
+## 의뢰 접수와 관계 확인
+
+[업무지원](https://lexwatch-web.netlify.app/intake)에서 **가상 메일 9개 사례**로 접수부터 심사와 담당자 알림까지 살펴볼 수 있습니다. 고객의 메일이라고 바로 배정하면 상대방의 수임 관계를 놓칠 수 있습니다. 반대로 상대방이 보냈다는 이유만으로 차단하면 기존 사건의 업무 연락을 놓칩니다.
+
+### 업무지원 체험 순서
+
+1. **파트너로 전환하고 샘플을 접수합니다.** ‘충돌 후보 없는 신규 의뢰’를 선택해 접수 목록에서 메일과 당사자를 확인합니다.
+2. **심사 결과를 기록합니다.** 진행할 경우 처리 사유에서 ‘현재 검사 범위 검토 후 진행’을 선택하고 ‘심사 결과 기록’을 누릅니다. 과거 이력이 있으면 해당 기록의 관련성을 확인하는 별도 사유가 필요합니다.
+3. **변호사로 전환해 배정 결과를 확인합니다.** 내부 알림과 담당 접수를 열고 읽음 표시와 접수 처리 완료를 각각 기록합니다.
+
+같은 샘플은 모든 데모 사용자가 공유합니다. 이미 결정된 샘플을 다시 접수해도 처음 상태로 돌아가지 않으며, 데이터는 매일 초기화됩니다.
+
+### 연락의 종류에 따른 처리
+
+![가상 메일 접수 흐름. 기존 사건 연락은 참여 관계 확인 후 담당자에게 배정하고, 신규 의뢰는 의뢰인과 상대방의 관계를 검사한다. 제한 후보는 자동 배정을 보류하며 외부 메일은 보내지 않는다.](docs/images/client-intake-workflow-2026-12-09.png)
+
+| 들어온 연락 | 처리 방식 |
+|---|---|
+| 기존 고객의 진행 문의, 상대방 대리인의 서류 | 현재 사건과 발신자의 참여 관계를 확인해 기존 담당자에게 배정 |
+| 현재 관계에서 충돌 후보가 없는 신규 의뢰 | 파트너가 검사 범위를 검토하고 진행 여부 기록 |
+| 같은 사건 반대편 또는 현재 고객과 대립하는 새 요청 | 자동 배정을 보류하고 파트너에게 알림. 일반 진행으로 해제 금지 |
+| 과거 고객이나 상담 이력이 관련된 요청 | 이력의 관련성 검토. 자동 수임 불가 확정과 구분 |
+| 같은 이름의 새 주소, 상대방 정보 누락 | 정보 보완 후 재검사. 이름이나 도메인만으로 동일인 확정 금지 |
+
+파트너는 일치한 당사자와 사건·상담 기록, 일치 방식을 확인합니다. 과거 관계가 발견돼도 자동으로 수임 불가를 확정하지 않습니다. 같은 사건 반대편 등 현재 제한 후보는 일반 진행으로 해제할 수 없습니다. 동명이인은 정해진 가상 보완 자료가 확인한 후보만 선택할 수 있습니다.
+
+| 화면 상태 | 의미와 다음 처리 |
+|---|---|
+| 정보 보완 | 당사자 확인 자료가 부족함. 허용된 자료를 보완하고 재검사 |
+| 접수 검토 | 현재 검사 범위에서 후보 미발견. 파트너가 진행 여부 확인 |
+| 심사 보류 | 관계 후보 발견. 파트너가 근거를 확인하고 보완 또는 제한 결정 |
+| 수임 제한 | 파트너가 제한으로 처리한 접수 |
+| 담당자 배정 | 확인된 기존 사건 연락 또는 심사 후 배정된 신규 접수. 변호사가 확인 |
+| 처리 완료 | 배정된 접수의 처리 표시. 수임 계약 체결이나 법률 업무 완료를 뜻하지 않음 |
+
+변호사는 배정된 접수와 현재 당사자만 확인하며 내부 상담 근거와 심사 중 기록은 보지 않습니다. 알림 읽음과 접수 완료는 별도로 기록합니다. 중복 접수는 결정과 알림을 다시 만들지 않으며, 검사 뒤 관계 정보가 바뀌거나 다른 처리가 먼저 저장되면 오래된 화면의 결정을 거절합니다.
+
+**현재는 공개 데모의 고정 가상 자료만 받습니다.** 실제 메일함 OAuth, 실제 고객정보 입력과 외부 회신은 연결하지 않았습니다. 역할 전환은 시연용이며 실제 사용자 인증을 대신하지 않습니다. 최종 법률 판단이나 수임 계약 체결도 자동화하지 않습니다. [명세와 국내외 조사](docs/features/client-intake/spec.md) · [검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [흐름도 편집 원본](docs/diagrams/client-intake-workflow.mmd)
 
 ## 수집에서 사람 승인까지
 
@@ -68,32 +107,14 @@
 
 | 구성 | 맡은 일 | 기술과 운영 위치 |
 |---|---|---|
-| 검토 화면 | 초안과 근거 대조, 승인, 실행 이력 | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI / Netlify |
-| 업무 API와 워커 | 수집, 업무 상태, 단계 재시도, 초안 저장과 승인 | .NET 10, ASP.NET Core, EF Core, OpenTelemetry / Render |
+| 업무 화면 | 초안과 근거 대조, 승인, 실행 이력, 샘플 접수와 심사 | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI / Netlify |
+| 업무 API와 워커 | 법령 수집과 승인, 접수 관계 검사와 심사·배정·내부 알림 | .NET 10, ASP.NET Core, EF Core, OpenTelemetry / Render |
 | AI 서비스 | 분류, 원문 조회, 영향 분석, 과잉해석 검사와 검토 보조 | Python 3.12, FastAPI, Deep Agents와 LangGraph / Render |
 | 운영 모델 | 기존 모델로 도구 선택과 초안 작성, 검사 | Groq `openai/gpt-oss-120b` 명시 선택 |
-| 데이터 저장소 | 법령, 근거, 초안, 승인, 검색 색인과 분석 상태 | PostgreSQL, pgvector / Supabase |
+| 데이터 저장소 | 법령 업무와 검색 색인, 가상 관계·접수·알림, 분석 상태 | PostgreSQL, pgvector / Supabase |
 | 검사와 배포 | 테스트, API 계약 검사, Docker 빌드와 배포 | GitHub Actions, Docker, Render CLI, Netlify CLI |
 
 브라우저는 .NET API를 직접 호출합니다. Python의 분석 결과는 .NET을 거쳐 업무 데이터로 저장합니다. 분석 체크포인트와 누적 예산은 **같은 DB 서버의 별도 `agent_runtime` 스키마**에 두고 서비스 역할의 권한을 제한했습니다. 모델에는 업무 저장이나 승인 도구를 제공하지 않습니다. [현재 구조도 편집 원본](docs/diagrams/system-client-intake.mmd) · [확대 SVG](docs/diagrams/system-client-intake.svg)
-
-## 의뢰 접수와 관계 확인
-
-[업무지원](https://lexwatch-web.netlify.app/intake)에서 **가상 메일 9개 사례**로 접수부터 심사와 담당자 알림까지 살펴볼 수 있습니다. 고객의 메일이라고 바로 배정하면 상대방의 수임 관계를 놓칠 수 있습니다. 반대로 상대방이 보냈다는 이유만으로 차단하면 기존 사건의 업무 연락을 놓칩니다.
-
-![가상 메일 접수 흐름. 기존 사건 연락은 참여 관계 확인 후 담당자에게 배정하고, 신규 의뢰는 의뢰인과 상대방의 관계를 검사한다. 제한 후보는 자동 배정을 보류하며 외부 메일은 보내지 않는다.](docs/images/client-intake-workflow-2026-12-09.png)
-
-| 들어온 연락 | 처리 방식 |
-|---|---|
-| 기존 고객의 진행 문의, 상대방 대리인의 서류 | 현재 사건과 발신자의 참여 관계를 확인해 기존 담당자에게 배정 |
-| 현재 관계에서 충돌 후보가 없는 신규 의뢰 | 파트너가 검사 범위를 검토하고 진행 여부 기록 |
-| 같은 사건 반대편 또는 현재 고객과 대립하는 새 요청 | 자동 배정을 보류하고 파트너에게 알림. 일반 진행으로 해제 금지 |
-| 과거 고객이나 상담 이력이 관련된 요청 | 이력의 관련성 검토. 자동 수임 불가 확정과 구분 |
-| 같은 이름의 새 주소, 상대방 정보 누락 | 정보 보완 후 재검사. 이름이나 도메인만으로 동일인 확정 금지 |
-
-파트너는 접수와 검사 근거를 확인하고, 변호사는 배정된 접수를 처리합니다. 알림 읽음과 접수 완료는 별도로 기록합니다. 같은 샘플을 다시 받아도 결정과 알림을 중복 생성하지 않으며, 검사 뒤 관계 정보가 바뀌거나 다른 처리가 먼저 저장되면 오래된 화면의 결정을 거절합니다.
-
-**현재는 공개 데모의 고정 가상 자료만 받습니다.** 실제 메일함 OAuth, 실제 고객정보 입력과 외부 회신은 연결하지 않았습니다. 역할 전환은 시연용이며 실제 사용자 인증을 대신하지 않습니다. 최종 법률 판단이나 수임 계약 체결도 자동화하지 않습니다. [명세와 국내외 조사](docs/features/client-intake/spec.md) · [검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [흐름도 편집 원본](docs/diagrams/client-intake-workflow.mmd)
 
 ### 역할을 이렇게 나눈 이유
 
@@ -181,7 +202,21 @@ Deep Agents 모드에는 실제 `deepagents==0.7.46` 하네스를 연결했습�
 
 ## 검증 결과와 한계
 
-업무지원 추가 후 .NET 406개, 웹 Vitest 374개와 CSS 13개, Python 315개를 통과했습니다. 고정 가상 메일의 역할별 노출과 중복 접수, 관계 버전 변경과 오래된 결정 거절을 검사했습니다. [업무지원 검증](docs/features/client-intake/reviews/2026-12-09-validation.md)
+### 업무지원 추가 후 확인한 결과
+
+| 확인 범위 | 결과 |
+|---|---|
+| 자동 검사 | .NET 406개, Python 315개, 웹 Vitest 374개와 CSS 13개 통과 |
+| 관계와 결정 | 중복·동시 접수, 동시 결정, 관계 버전 변경과 오래된 결정 거절 검사 |
+| 역할별 화면 | 두 탭의 역할 요청 분리, 담당자 응답에서 내부 이력 제외, 파트너의 일치 근거 표시 확인 |
+| 운영 연결 | 샘플 9개, 중복 접수 동일 ID, 제한 후보 진행 409, 기존 사건 담당자 배정, 임의 메일 본문 거절 확인 |
+| 배포 | `46e3bbc`의 Netlify 웹과 Render API·AI 배포 성공. 기존 Deep Agents/Groq와 보존 예약 유지 |
+
+[구현 및 검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [독립 검토와 수정](docs/features/client-intake/reviews/2026-12-09-final-review.md) · [운영 반영 PR](https://github.com/hyunolike/lexwatch/pull/61) · [배포 CI](https://github.com/hyunolike/lexwatch/actions/runs/48239582639)
+
+관계 레지스트리 갱신과 결정이 서로 다른 DB 연결에서 겹치는 추가 잠금 검사는 후속으로 남겼습니다. 현재 검사는 커밋된 관계 변경과 동시 접수·결정을 확인합니다.
+
+### 앞서 확인한 Deep Agents 결과
 
 아래는 **2026-12-09 Deep Agents 구현과 운영 검증 기록**입니다. [구현 검증](docs/features/deep-agents/tasks.md) · [운영 검증](docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md) · [병합 이후 CI와 배포](https://github.com/hyunolike/lexwatch/actions/runs/48208263287)
 
@@ -214,7 +249,8 @@ docker compose up --build
 
 | 주소 | 용도 |
 |---|---|
-| `http://localhost:3000` | 검토 화면 |
+| `http://localhost:3000` | 법령 검토 화면 |
+| `http://localhost:3000/intake` | 샘플 의뢰 접수와 심사 |
 | `http://localhost:5080` | .NET API |
 | `http://localhost:8000/health` | AI 상태 |
 
@@ -228,9 +264,11 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 
 | 내용 | 링크 |
 |---|---|
-| 이번 수정 전 전체 내용 | [에이전트 구조 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md), [운영 비교 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
+| 이번 수정 전 전체 내용 | [업무지원 사용 안내 개편 전](docs/history/README-before-intake-guide-2026-12-09.md), [업무지원 추가 전](docs/history/README-before-client-intake-2026-12-09.md) |
+| 이전 에이전트 설명 | [에이전트 구조 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md), [운영 비교 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
 | 변경과 배포의 시간순 기록 | [개발 및 배포 이력](docs/history/README.md), [README Git 이력](https://github.com/hyunolike/lexwatch/commits/main/README.md) |
 | 더 이전 README | [독자 구성 개편 전](docs/history/README-before-audience-refresh-2026-12-09.md), [초기 보관본](docs/history/README-before-refresh-2026-12-08.md) |
+| 의뢰 접수와 관계 확인 | [명세](docs/features/client-intake/spec.md), [설계](docs/features/client-intake/design.md), [국내외 조사](docs/features/client-intake/research.md), [검증](docs/features/client-intake/reviews/2026-12-09-validation.md) |
 | Deep Agents 구현 | [명세](docs/features/deep-agents/spec.md), [설계](docs/features/deep-agents/design.md), [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md) |
 | 원문 검증과 LangGraph 복구 | [명세](docs/features/agent-reliability/spec.md), [설계](docs/features/agent-reliability/design.md), [기존 운영 전환](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md) |
 | 국내외 참고 자료 | [에이전트 고도화 조사](docs/features/agent-reliability/research.md), [Deep Agents SDK 확인](docs/features/deep-agents/research.md) |
@@ -240,6 +278,6 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 
 코드는 `backend/`, `ai/`, `web/`로 나뉩니다. `eval/`에는 평가 사례와 결과, `fixtures/`에는 재현 데이터, `docs/`에는 명세와 검증 기록을 보관합니다.
 
-에이전트 구조 변화와 현재 시스템 구조도를 내장 이미지 생성 도구로 새로 제작했습니다. 기존 배너와 업무·복구 흐름도는 유지하며 같은 부엉이와 기술 표시를 사용했습니다. 실제 화면 기록은 생성 이미지와 구분했습니다. 이전 그림은 [이력](docs/history/README.md)에 그대로 남겼습니다.
+업무지원의 접수 흐름과 현재 시스템 구조는 Mermaid로 직접 그렸고 PNG와 SVG를 함께 보관했습니다. 에이전트 변화와 기존 3D 그림은 내장 이미지 생성 도구로 제작한 개요 그림입니다. 실제 화면 기록과 구분하며, 이전 그림도 [이력](docs/history/README.md)에 그대로 남겼습니다.
 
 만든 사람: [hyunolike](https://github.com/hyunolike)

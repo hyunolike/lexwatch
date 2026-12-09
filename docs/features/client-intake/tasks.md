@@ -15,7 +15,9 @@
 
 ## 릴리스 확인
 
-[PR #61](https://github.com/hyunolike/lexwatch/pull/61)에서 병합 상태를 확인한다. 기능 수정 커밋 `1d4444e`의 [브랜치 CI](https://github.com/hyunolike/lexwatch/actions/runs/48238911051)는 5개 검사 모두 통과했다. 병합 뒤에는 [main 배포 CI](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)의 Render와 Netlify 결과 및 공개 `/health`의 커밋을 대조한다. 배포 진행과 완료는 해당 기록을 기준으로 확인한다.
+[PR #61](https://github.com/hyunolike/lexwatch/pull/61)을 `46e3bbc`로 병합하고 첫 운영 반영을 완료했다. [main CI 48239582639](https://github.com/hyunolike/lexwatch/actions/runs/48239582639)의 검사 5개와 웹·API·AI 배포가 모두 성공했다. API health와 Render 배포 커밋, 실제 운영 샘플과 역할별 화면도 확인했다. [운영 확인 상세](reviews/2026-12-09-validation.md#첫-운영-반영-결과)
+
+후속 배포는 [main CI](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)를 기준으로 확인한다.
 
 현재 범위는 고정 가상 데이터다. 실제 Gmail·Outlook 수신과 OAuth, 사용자 인증, 실제 고객 자료 입력, 외부 회신은 구현하지 않았다. 기존 Deep Agents의 공개 법령 분석은 바꾸지 않았다.
 
