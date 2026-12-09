@@ -82,7 +82,7 @@ flowchart TD
 
 입력 수정은 해당 샘플이 사전에 정의한 선택지로 한정한다. 같은 사건의 반대편 수임 샘플은 당사자 수정으로 우회할 수 없게 고정하며, 이름 후보나 상대방 누락 샘플은 실제로 확인 가능한 가상 선택지만 제공한다. 수정 후 반드시 재검사한다. 검사한 이름만을 고객 식별 근거로 승격시키지 않는다.
 
-심사 action은 `clear`, `decline`, `request_information`이다. 사유 코드는 각각 `no_hits_reviewed` 또는 `prior_history_reviewed`, `representation_restricted`, `requires_information`이며 서버가 action과 현재 결과에 맞는 조합만 허용한다. 제한 후보는 clear 금지, 정보 부족도 clear 금지다. 정정과 재검사로 후보가 해소된 뒤에만 진행할 수 있다. 결정한 요청은 입력 수정·재심사로 되돌리지 않는다. Assigned만 변호사 역할이 Completed로 바꿀 수 있다. 완료는 법률 업무 완료나 수임 체결을 뜻하지 않고 이 데모 접수의 처리 표시다.
+심사 action은 `clear`, `decline`, `request_information`이다. 사유 코드는 각각 `no_hits_reviewed` 또는 `prior_history_reviewed`, `representation_restricted`, `requires_information`이며 서버가 action과 현재 결과에 맞는 조합만 허용한다. 제한 후보는 clear 금지, 정보 부족도 clear 금지다. 정정과 재검사로 후보가 해소된 뒤에만 진행할 수 있다. `clear`와 `decline`만 최종 결정이며 Assigned/Declined/Completed는 입력 수정·재심사로 되돌리지 않는다. `request_information`은 비최종 조치라 NeedsInformation에서 보완·재검사가 가능하다. Assigned만 변호사 역할이 Completed로 바꿀 수 있다. 완료는 법률 업무 완료나 수임 체결을 뜻하지 않고 이 데모 접수의 처리 표시다.
 
 ## API와 역할
 
