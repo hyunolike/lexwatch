@@ -1,6 +1,6 @@
 # Gmail real and virtual experience implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 기존 가상 체험과 본인 Gmail로 실제 시험 메일을 발송·수신·개인 접수하는 20분 체험을 제공한다.
 
@@ -34,11 +34,11 @@
 
 **Interfaces:** `MailTrialOptions.From(IConfiguration)`; `MailTrialSessionStore.Create(subject,email,token,tokenExpiresAt)` returns session + opaque cookie; `.Resolve(cookie)`, `.Remove(cookie)`, `.Sweep()`; `MailTrialSession` has Id/AccountHash/Email/Csrf/ExpiresAt/Gate/Active/Token()/Runs. `IGmailTrialGateway.SendAsync(token,message,ct)` returns Google message ID, `FindInboxAsync(token,message,sentId,ct)` returns matched ID or null. `MailTrialMessage.Create(email,sample,id,marker,now)` owns MIME and expected headers. `MailTrialFailure(status,code,message,uncertain=false)` contains safe public errors only.
 
-- [ ] Step1: 20분 만료·로그아웃·재시작 시 해제와 CSRF 독립성, 프로세스 보호 토큰, 100세션 상한을 C# 실패 검사로 작성한다. Gmail은 정확한 self To/From, base64 MIME, 한 번의 send, 고정 ID/Message-ID 조회, INBOX+마커+주소, 401/403/429/5xx/타임아웃을 검사한다.
-- [ ] Step2: `dotnet test ... --filter 'FullyQualifiedName~MailTrialSessionTests|FullyQualifiedName~GmailTrialGatewayTests'`가 새 타입 부재로 실패함을 확인한다.
-- [ ] Step3: `EphemeralDataProtectionProvider` 기반 세션과 고정 Gmail HTTP 주소의 어댑터를 구현한다. 네트워크에 사용자 토큰이 섞이지 않게 요청별 Authorization을 사용하고 예외의 공급자 원문은 버린다.
-- [ ] Step4: 위 검사와 기존 백엔드 전체 `Category!=eval` 통과를 확인한다. Expected: 새 검사 및 전체 실패0·건너뜀0.
-- [ ] Step5: 세션·Gmail 어댑터를 커밋한다.
+- [x] Step1: 20분 만료·로그아웃·재시작 시 해제와 CSRF 독립성, 프로세스 보호 토큰, 100세션 상한을 C# 실패 검사로 작성한다. Gmail은 정확한 self To/From, base64 MIME, 한 번의 send, 고정 ID/Message-ID 조회, INBOX+마커+주소, 401/403/429/5xx/타임아웃을 검사한다.
+- [x] Step2: `dotnet test ... --filter 'FullyQualifiedName~MailTrialSessionTests|FullyQualifiedName~GmailTrialGatewayTests'`가 새 타입 부재로 실패함을 확인한다.
+- [x] Step3: `EphemeralDataProtectionProvider` 기반 세션과 고정 Gmail HTTP 주소의 어댑터를 구현한다. 네트워크에 사용자 토큰이 섞이지 않게 요청별 Authorization을 사용하고 예외의 공급자 원문은 버린다.
+- [x] Step4: 위 검사와 기존 백엔드 전체 `Category!=eval` 통과를 확인한다. Expected: 새 검사 및 전체 실패0·건너뜀0.
+- [x] Step5: 세션·Gmail 어댑터를 커밋한다.
 
 ## Task 2: 발송 시도 장부와 개인 접수 상태
 
@@ -46,11 +46,11 @@
 
 **Interfaces:** `MailTrialQuota.ReserveAsync(accountHash,requestId,ct)` reserves once and returns remaining attempts, max10/day; `MailTrialService.SendAsync(session,requestId,scenarioId,ct)`, `.CheckAsync(session,id,ct)`, `.DecideAsync(session,id,version,action,reason,ct)`, `.PartiesAsync(...)`, `.CompleteAsync(...)`, `.ReadAsync(...)`, `.List(session)`/`.Detail(session,id)`. DTOs use strings for mail state (`Sending`, `Sent`, `SendUnknown`, `Failed`, `Received`), IntakeStatus for sample review, version, safe errors. No token serialization.
 
-- [ ] Step1: 실제 PG에서 동시10회 상한, 같은 키 한 번, 재연결 후 재사용 거절, 24시간 정리를 먼저 실패시킨다. 서비스는 send 한 번, 응답 유실·재조회, 별도 수신본·미수신, 잘못된 마커, 다른 세션404, 로그아웃 중 send, 기존 공개 초기화 분리와 가상 심사 제한·보완·알림을 실패 검사로 고정한다.
-- [ ] Step2: 계정·요청 HMAC와 시도 시각만 가진 `MailTrialAttempts` 테이블을 추가한다. 계정 advisory lock, 유일 키와 트랜잭션으로 예약한다. 사용자 메일·Google ID·토큰·메시지 ID는 넣지 않는다.
-- [ ] Step3: 세션 안의 잠금과 상태 전이, 20체험 상한, 송신과 수신의 분리, 계정 한도10회와 자동 재발송 금지, 접수·알림 1회 생성을 구현한다. 가상 심사는 기존 `IntakePolicy`와 고정 registry만 사용한다.
-- [ ] Step4: 실제 PG 백엔드 전체와 EF model drift 검사. Expected: 전체 실패0·건너뜀0, pending model changes 없음.
-- [ ] Step5: 저장과 개인 접수 서비스를 커밋한다.
+- [x] Step1: 실제 PG에서 동시10회 상한, 같은 키 한 번, 재연결 후 재사용 거절, 24시간 정리를 먼저 실패시킨다. 서비스는 send 한 번, 응답 유실·재조회, 별도 수신본·미수신, 잘못된 마커, 다른 세션404, 로그아웃 중 send, 기존 공개 초기화 분리와 가상 심사 제한·보완·알림을 실패 검사로 고정한다.
+- [x] Step2: 계정·요청 HMAC와 시도 시각만 가진 `MailTrialAttempts` 테이블을 추가한다. 계정 advisory lock, 유일 키와 트랜잭션으로 예약한다. 사용자 메일·Google ID·토큰·메시지 ID는 넣지 않는다.
+- [x] Step3: 세션 안의 잠금과 상태 전이, 20체험 상한, 송신과 수신의 분리, 계정 한도10회와 자동 재발송 금지, 접수·알림 1회 생성을 구현한다. 가상 심사는 기존 `IntakePolicy`와 고정 registry만 사용한다.
+- [x] Step4: 실제 PG 백엔드 전체와 EF model drift 검사. Expected: 전체 실패0·건너뜀0, pending model changes 없음.
+- [x] Step5: 저장과 개인 접수 서비스를 커밋한다.
 
 ## Task 3: Google 인증과 같은 출처 서버 경유
 
@@ -58,11 +58,11 @@
 
 **Interfaces:** `/api/mail-trial/config` readiness only; POST `/connect`; GET `/oauth/callback`, `/session`, `/runs`, `/runs/{id}`; POST `/send`, `/runs/{id}/{check,decisions,parties,complete,read}`, `/logout`. `MAIL_TRIAL_ENABLED/ORIGIN/GATEWAY_KEY/ACCOUNT_KEY/GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET/ALLOWED_EMAILS`. Configured test accounts only. BFF forwards fixed allowlisted paths, controlled cookies and Location, never arbitrary host or public demo role.
 
-- [ ] Step1: 표준 OIDC를 가짜 discovery/signing keys/backchannel로 검사해 state·nonce·PKCE·재사용·audience/issuer/만료·부분 권한 동의·허용 이메일을 먼저 실패시킨다. 비로그인/가짜 역할/잘못된 gateway·Origin·CSRF와 logout, no-store, token 부재, encoded path/외부 Location/쿠키·헤더 전달을 검사한다.
-- [ ] Step2: OpenID Connect10.0.16을 설치하고 `ResponseType=code`, `ResponseMode=query`, `UsePkce=true`, nonce/상관 쿠키 Lax를 설정한다. 고정 공개 callback URI를 인가·코드 교환 양쪽에 사용한다. 완성된 ticket에서만 메모리 세션을 만들고 provider token을 로그인 쿠키에 넣지 않는다.
-- [ ] Step3: gateway 경계 → authentication → endpoints 순서, Origin·CSRF, 보호 쿠키와 서버 경유를 구현한다. 경로·헤더·Location을 allowlist하고 응답은 no-store. Gmail/OAuth 요청의 PII 추적과 예외 로그를 차단한다. 설정이 없으면 실제 모드 준비 안 됨을 반환하며 기존 앱은 정상 시작한다.
-- [ ] Step4: backend 전체와 proxy Vitest, web 타입·lint 검사. Expected: 실패0, 공개 데모 회귀 없음.
-- [ ] Step5: 인증·경유 경계를 커밋한다.
+- [x] Step1: 표준 OIDC를 가짜 discovery/signing keys/backchannel로 검사해 state·nonce·PKCE·재사용·audience/issuer/만료·부분 권한 동의·허용 이메일을 먼저 실패시킨다. 비로그인/가짜 역할/잘못된 gateway·Origin·CSRF와 logout, no-store, token 부재, encoded path/외부 Location/쿠키·헤더 전달을 검사한다.
+- [x] Step2: OpenID Connect10.0.16을 설치하고 `ResponseType=code`, `ResponseMode=query`, `UsePkce=true`, nonce/상관 쿠키 Lax를 설정한다. 고정 공개 callback URI를 인가·코드 교환 양쪽에 사용한다. 완성된 ticket에서만 메모리 세션을 만들고 provider token을 로그인 쿠키에 넣지 않는다.
+- [x] Step3: gateway 경계 → authentication → endpoints 순서, Origin·CSRF, 보호 쿠키와 서버 경유를 구현한다. 경로·헤더·Location을 allowlist하고 응답은 no-store. Gmail/OAuth 요청의 PII 추적과 예외 로그를 차단한다. 설정이 없으면 실제 모드 준비 안 됨을 반환하며 기존 앱은 정상 시작한다.
+- [x] Step4: backend 전체와 proxy Vitest, web 타입·lint 검사. Expected: 실패0, 공개 데모 회귀 없음.
+- [x] Step5: 인증·경유 경계를 커밋한다.
 
 ## Task 4: 실제·가상 체험 화면
 
