@@ -893,6 +893,28 @@ namespace LexWatch.Api.Data.Migrations
                     b.ToTable("IntakeRequests", (string)null);
                 });
 
+            modelBuilder.Entity("LexWatch.Api.MailTrial.MailTrialAttempt", b =>
+                {
+                    b.Property<string>("AccountHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AccountHash", "RequestHash");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("AccountHash", "At");
+
+                    b.ToTable("MailTrialAttempts", (string)null);
+                });
+
             modelBuilder.Entity("LexWatch.Api.Data.Entities.AgentToolCall", b =>
                 {
                     b.HasOne("LexWatch.Api.Data.Entities.StepRun", null)

@@ -1,6 +1,7 @@
 using LexWatch.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using LexWatch.Api.Intake;
+using LexWatch.Api.MailTrial;
 
 namespace LexWatch.Api.Data;
 
@@ -34,6 +35,15 @@ public class LexWatchDb(DbContextOptions<LexWatchDb> options) : DbContext(option
     {
         b.HasPostgresExtension("vector");
         b.ConfigureIntake();
+        b.Entity<MailTrialAttempt>(e =>
+        {
+            e.ToTable("MailTrialAttempts");
+            e.HasKey(x=>new{x.AccountHash,x.RequestHash});
+            e.Property(x=>x.AccountHash).HasMaxLength(64);
+            e.Property(x=>x.RequestHash).HasMaxLength(64);
+            e.HasIndex(x=>new{x.AccountHash,x.At});
+            e.HasIndex(x=>x.At);
+        });
 
         b.Entity<LawChange>(e =>
         {
