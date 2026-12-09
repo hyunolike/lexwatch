@@ -1,5 +1,6 @@
 using LexWatch.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using LexWatch.Api.Intake;
 
 namespace LexWatch.Api.Data;
 
@@ -32,6 +33,7 @@ public class LexWatchDb(DbContextOptions<LexWatchDb> options) : DbContext(option
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.HasPostgresExtension("vector");
+        b.ConfigureIntake();
 
         b.Entity<LawChange>(e =>
         {

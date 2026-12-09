@@ -33,7 +33,7 @@ public class DemoSeeder(LexWatchDb db, TimeProvider time)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(ct);
-
+        await Intake.IntakeStorage.EnsureAsync(db, true, ct);
         await DeleteReplaysAsync(ct);
         await db.ChatQuotas.ExecuteDeleteAsync(ct);
         var cutoff = time.GetUtcNow().AddDays(-Governance.AiUsage.RetentionDays);
@@ -50,7 +50,9 @@ public class DemoSeeder(LexWatchDb db, TimeProvider time)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(ct);
-        if (await db.WorkflowRuns.AnyAsync(r => r.IsReplay, ct)) return false;
+        await Intake.IntakeStorage.EnsureAsync(db, false, ct);
+        if (await db.WorkflowRuns.AnyAsync(r => r.IsReplay, ct))
+        { await tx.CommitAsync(ct); return false; }
         await EnsureGroupsAsync(ct);
         await InsertReplaysAsync(ct);
         await tx.CommitAsync(ct);
