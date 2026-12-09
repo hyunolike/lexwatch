@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mail, Bell, RefreshCw } from "lucide-react";
-import { apiFetch, type Role } from "@/lib/api";
-import { intakePost, intakeStatus, type IntakeList } from "@/lib/intake";
+import type { Role } from "@/lib/api";
+import { intakeFetch, intakePost, intakeStatus, type IntakeList } from "@/lib/intake";
 import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ds/Callout";
 import { CARD, EmptyState } from "@/components/ds/layout";
@@ -19,19 +19,19 @@ export function IntakeWorkspace({role,initial}:{role:Role;initial:IntakeList}) {
   const lock = useRef(false);
   useEffect(() => {
     const ctrl = new AbortController();
-    void apiFetch<{id:string;title:string}[]>("/api/intake/scenarios",{signal:ctrl.signal}).then(r=>{
+    void intakeFetch<{id:string;title:string}[]>(role,"/scenarios",{signal:ctrl.signal}).then(r=>{
       if (!ctrl.signal.aborted && !r.waking && r.status===200) setSamples(r.data);
     });
     return () => ctrl.abort();
-  },[]);
+  },[role]);
   async function reload() {
-    const r=await apiFetch<IntakeList>("/api/intake");
+    const r=await intakeFetch<IntakeList>(role,"");
     if (!r.waking && r.status===200) {setData(r.data);setRevision(n=>n+1);return true;}
     setFeedback({ok:false,message:"최신 목록을 불러오지 못했습니다. 새로고침해 주세요."});return false;
   }
   async function act(path:string) {
     if(lock.current) return; lock.current=true;setBusy(true);setFeedback(null);
-    try { const result=await intakePost(path);setFeedback(result);if(result.ok) await reload(); }
+    try { const result=await intakePost(role,path);setFeedback(result);if(result.ok) await reload(); }
     finally {lock.current=false;setBusy(false);}
   }
   return <div className="space-y-6">
@@ -60,7 +60,7 @@ export function IntakeWorkspace({role,initial}:{role:Role;initial:IntakeList}) {
             <IntakeStateBadge status={r.status} /><p className="break-keep text-ui text-ink">{r.subject}</p><p className="text-caption text-ink-muted">{r.owner==="labor-lawyer"?"기존 사건 담당자":r.owner?"접수 담당자":intakeStatus(r.status)}</p>
           </button></li>)}</ul>}
       </section>
-      {selected?<IntakeDetailPanel key={`${selected}:${revision}`} id={selected} onChanged={reload} />:<div className={`${CARD} p-6 text-ui text-ink-muted`}>목록에서 접수를 선택하면 메일과 확인 결과, 다음 처리 단계를 볼 수 있습니다.</div>}
+      {selected?<IntakeDetailPanel key={`${selected}:${revision}`} role={role} id={selected} onChanged={reload} />:<div className={`${CARD} p-6 text-ui text-ink-muted`}>목록에서 접수를 선택하면 메일과 확인 결과, 다음 처리 단계를 볼 수 있습니다.</div>}
     </div>
     <section className={`${CARD} space-y-3 p-4`} aria-labelledby="intake-notices-heading">
       <h2 id="intake-notices-heading" className="flex items-center gap-2 text-title-sm text-ink"><Bell aria-hidden className="size-5" />내부 알림 <span className="text-ink-muted">{data.notices.filter(n=>!n.readAt).length}개 읽지 않음</span></h2>

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { decisionReason, eventLabel, intakePost, intakeStatus, type IntakeDetail, type IntakeState } from "@/lib/intake";
+import type { Role } from "@/lib/api";
+import { decisionReason, eventLabel, findingEvidence, intakeFetch, intakePost, intakeStatus, type IntakeDetail, type IntakeState } from "@/lib/intake";
 import { WakeGate } from "@/components/WakeGate";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,12 +12,12 @@ const TONE:Record<IntakeState,string>={NeedsInformation:"bg-warning-bg text-warn
 export function IntakeStateBadge({status}:{status:IntakeState}) {
   return <span className={`inline-block rounded-sm px-2 py-1 text-caption ${TONE[status]??"bg-surface-sunken text-ink"}`}>{intakeStatus(status)}</span>;
 }
-export function IntakeDetailPanel({id,onChanged}:{id:string;onChanged:()=>Promise<boolean>}) {
-  return <WakeGate<IntakeDetail> label="접수 상세" load={()=>apiFetch(`/api/intake/${id}`)}>
-    {({status,data},reload)=>status===200?<Detail data={data} onChanged={async()=>{await onChanged();reload();}} />:<Callout tone="warning">이 역할에서 볼 수 있는 접수가 없습니다. 목록을 새로 확인해 주세요.</Callout>}
+export function IntakeDetailPanel({id,role,onChanged}:{id:string;role:Role;onChanged:()=>Promise<boolean>}) {
+  return <WakeGate<IntakeDetail> label="접수 상세" load={()=>intakeFetch(role,`/${id}`)}>
+    {({status,data},reload)=>status===200?<Detail role={role} data={data} onChanged={async()=>{await onChanged();reload();}} />:<Callout tone="warning">이 역할에서 볼 수 있는 접수가 없습니다. 목록을 새로 확인해 주세요.</Callout>}
   </WakeGate>;
 }
-function Detail({data:d,onChanged}:{data:IntakeDetail;onChanged:()=>Promise<void>}) {
+function Detail({data:d,role,onChanged}:{data:IntakeDetail;role:Role;onChanged:()=>Promise<void>}) {
   const [busy,setBusy]=useState(false);
   const [feedback,setFeedback]=useState<{ok:boolean;message:string}|null>(null);
   const [client,setClient]=useState(d.input.clientId??"");
@@ -28,7 +28,7 @@ function Detail({data:d,onChanged}:{data:IntakeDetail;onChanged:()=>Promise<void
   const party=(id:string|null)=>id?names.get(id)??id:"확인 필요";
   async function post(suffix:string,body:unknown) {
     if(lock.current) return;lock.current=true;setBusy(true);setFeedback(null);
-    try {const result=await intakePost(`/${d.id}/${suffix}`,body);setFeedback(result);if(result.ok) await onChanged();}
+    try {const result=await intakePost(role,`/${d.id}/${suffix}`,body);setFeedback(result);if(result.ok) await onChanged();}
     finally {lock.current=false;setBusy(false);}
   }
   const correctable=d.correction && (d.correction.clientOptions.length>0||d.correction.opponentOptions.length>0);
@@ -42,9 +42,10 @@ function Detail({data:d,onChanged}:{data:IntakeDetail;onChanged:()=>Promise<void
     <div className="space-y-2 text-ui text-ink"><h3 className="font-semibold">확인한 당사자</h3><p>의뢰인: {party(d.input.clientId)}</p><p>상대방: {party(d.input.opponentId)}</p>
       <p className="text-caption text-ink-muted">{d.input.kind==="ExistingCorrespondence"?"기존 사건의 발신자 참여 관계를 확인한 연락입니다.":"신규 의뢰는 관계 검사와 사람의 심사를 거쳐 배정합니다. 후보 미발견은 수임 계약을 뜻하지 않습니다."}</p>
     </div>
-    {d.findings.length>0 && <div className="space-y-2"><h3 className="font-semibold text-ink">검사 근거</h3>{d.findings.map((f,i)=><Callout key={`${f.code}:${i}`} tone={f.blocksClear?"warning":"info"}>{f.summary}</Callout>)}</div>}
+    {d.findings.length>0 && <div className="space-y-2"><h3 className="font-semibold text-ink">검사 근거</h3>{d.findings.map((f,i)=><Callout key={`${f.code}:${i}`} tone={f.blocksClear?"warning":"info"}><p>{f.summary}</p><ul className="mt-2 space-y-1 text-caption">{findingEvidence(f,d.partyOptions).map((line,j)=><li key={j}>{line}</li>)}</ul></Callout>)}</div>}
     {d.status==="NeedsReview" && <Callout tone="info">현재 가상 관계 정보에서 충돌 후보를 찾지 못했습니다. 심사 내용을 확인한 뒤 진행 여부를 기록해 주세요.</Callout>}
     {correctable && <fieldset className="space-y-3 rounded-md border border-line p-3" disabled={busy}><legend className="px-1 font-semibold text-ink">당사자 정보 보완</legend>
+      {d.correction?.identityEvidence && <Callout tone="info" title="추가 확인 자료">{d.correction.identityEvidence.note}</Callout>}
       {([{label:"의뢰인 확인",value:client,set:setClient,ids:d.correction!.clientOptions},{label:"상대방 확인",value:opponent,set:setOpponent,ids:d.correction!.opponentOptions}] as const).filter(x=>x.ids.length>0).map(x=><label key={x.label} className="block space-y-1 text-label text-ink">{x.label}<select aria-label={x.label} value={x.value} onChange={e=>x.set(e.target.value)} className="block h-10 w-full rounded-md border border-line-strong bg-surface px-2 text-ui"><option value="">선택해 주세요</option>{x.ids.map(id=><option key={id} value={id}>{party(id)} ({d.partyOptions.find(p=>p.id===id)?.emails[0]})</option>)}</select></label>)}
       <Button disabled={!client||!opponent} onClick={()=>post("parties",{version:d.version,clientId:client,opponentId:opponent,matterId:d.input.matterId})}>보완 후 재검사</Button>
     </fieldset>}

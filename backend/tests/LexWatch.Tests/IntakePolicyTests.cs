@@ -5,6 +5,24 @@ namespace LexWatch.Tests;
 public class IntakePolicyTests
 {
     [Theory]
+    [InlineData(IntakePartyRole.Client)]
+    [InlineData(IntakePartyRole.Opponent)]
+    public void Former_relationships_on_requester_are_reviewed_and_attributed_to_actual_party(IntakePartyRole role)
+    {
+        var registry=IntakeSamples.Registry;
+        registry=registry with {Relationships=[..registry.Relationships,new("old-1","neulbom",role)]};
+        var check=IntakePolicy.Check(IntakeSamples.Find("new-clear")!.Input,registry);
+        Assert.Equal(IntakeStatus.ConflictHold,check.Status);
+        Assert.Contains(check.Findings,f=>f.Code=="FORMER_RELATIONSHIP" && f.PartyId=="neulbom" && f.MatterId=="old-1");
+        Assert.DoesNotContain(check.Findings,f=>f.PartyId=="saebit");
+    }
+
+    [Fact]
+    public void New_request_is_not_owned_until_reviewer_assigns_it()
+    {
+        Assert.Null(IntakePolicy.Check(IntakeSamples.Find("new-clear")!.Input,IntakeSamples.Registry).Owner);
+    }
+    [Theory]
     [InlineData("client-update", IntakeStatus.Assigned)]
     [InlineData("adverse-documents", IntakeStatus.Assigned)]
     [InlineData("new-clear", IntakeStatus.NeedsReview)]

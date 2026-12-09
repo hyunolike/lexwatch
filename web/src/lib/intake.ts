@@ -1,17 +1,18 @@
-import { apiFetch, type ApiError } from "./api";
+import { apiFetch, type ApiError, type Role } from "./api";
 
 export type IntakeState = "NeedsInformation" | "NeedsReview" | "ConflictHold" | "Assigned" | "Declined" | "Completed";
-export interface IntakeSummary { id: string; scenarioId: string; subject: string; status: IntakeState; owner: string | null; version: number; updatedAt: string }
+export interface IntakeSummary { id: string; scenarioId: string | null; subject: string; status: IntakeState; owner: string | null; version: number; updatedAt: string }
 export interface IntakeNotice { id: string; requestId: string; kind: string; createdAt: string; readAt: string | null }
 export interface IntakeList { requests: IntakeSummary[]; notices: IntakeNotice[]; sampleMode: boolean }
 export interface IntakeParty { id: string; name: string; emails: string[]; aliases: string[] }
 export interface IntakeInput { sender: string; subject: string; body: string; kind: string; clientId: string | null; opponentId: string | null; matterId: string | null; identityConfirmed: boolean }
+export interface IntakeFinding {code: string;summary: string;blocksClear: boolean;partyId?:string|null;matterId?:string|null;recordTitle?:string|null;matchBasis?:string|null}
 export interface IntakeDetail {
   id: string; version: number; status: IntakeState; request: IntakeSummary; input: IntakeInput;
-  findings: { code: string; summary: string; blocksClear: boolean }[];
+  findings: IntakeFinding[];
   events: { kind: string; reasonCode: string | null; actorRole: string; at: string }[];
   partyOptions: IntakeParty[];
-  correction: { clientOptions: string[]; opponentOptions: string[]; matterOptions: string[] } | null;
+  correction: { clientOptions: string[]; opponentOptions: string[]; matterOptions: string[];identityEvidence:{partyId:string;note:string}|null } | null;
   actions: string[]; clearReason: string | null;
 }
 const STATUS: Record<IntakeState,string> = {NeedsInformation:"정보 보완",NeedsReview:"접수 검토",ConflictHold:"심사 보류",Assigned:"담당자 배정",Declined:"수임 제한",Completed:"처리 완료"};
@@ -29,8 +30,13 @@ export function decisionReason(action: string, clearReason: string | null) {
   if (action === "clear") return clearReason === "no_hits_reviewed" || clearReason === "prior_history_reviewed" ? clearReason : null;
   return action === "decline" ? "representation_restricted" : action === "request_information" ? "requires_information" : null;
 }
-export async function intakePost(path: string, body?: unknown) {
-  const result = await apiFetch<ApiError>(`/api/intake${path}`,{method:"POST",...(body === undefined ? {} : {body:JSON.stringify(body)})});
+/** Keep requests bound to the role that owns the rendered workspace, even across tabs. */
+export const intakeFetch=<T>(role:Role,path:string,init:RequestInit={})=>apiFetch<T>(`/api/intake${path}`,init,role);
+export function findingEvidence(f:Pick<IntakeFinding,"partyId"|"recordTitle"|"matchBasis">,parties:IntakeParty[]) {
+  return [parties.find(p=>p.id===f.partyId)?.name,f.recordTitle,f.matchBasis].filter((v):v is string=>Boolean(v));
+}
+export async function intakePost(role:Role,path: string, body?: unknown) {
+  const result = await intakeFetch<ApiError>(role,path,{method:"POST",...(body === undefined ? {} : {body:JSON.stringify(body)})});
   if (result.waking) return {ok:false,message:"서버에 연결하지 못했습니다. 상태를 새로 확인한 뒤 다시 시도해 주세요."};
   return result.status >= 200 && result.status < 300 ? {ok:true,message:"저장했습니다."} : {ok:false,message:intakeError(result.status,result.data ?? {})};
 }

@@ -45,14 +45,19 @@ public static class IntakePolicy
                         findings.Add(new("CURRENT_CLIENT_ADVERSE", "새 의뢰의 상대방을 현재 대리하고 있습니다. 별도 수임 심사가 필요합니다.", opponent.Id, matter.Id, true));
                 }
             }
-            else if (Has(opponent.Id, IntakePartyRole.Client) || Has(client.Id, IntakePartyRole.Opponent))
-                findings.Add(new("FORMER_RELATIONSHIP", "과거 수임 관계의 관련성과 비밀정보 경위를 확인해야 합니다. 자동 수임 불가 판정은 아닙니다.", opponent.Id, matter.Id));
+            else
+                foreach(var relation in registry.Relationships.Where(r=>r.MatterId==matter.Id && (r.PartyId==client.Id || r.PartyId==opponent.Id)))
+                    findings.Add(new("FORMER_RELATIONSHIP", "과거 사건 참여 관계의 관련성과 비밀정보 경위를 확인해야 합니다. 자동 수임 불가 판정은 아닙니다.", relation.PartyId, matter.Id, false, matter.Title,
+                        $"확인한 당사자 ID와 과거 사건의 {relation.Role switch {IntakePartyRole.Client=>"의뢰인",IntakePartyRole.Opponent=>"상대방",_=>"상대방 대리인"}} 관계 일치"));
         }
         foreach (var consultation in registry.Consultations.Where(c => c.PartyId == client.Id || c.PartyId == opponent.Id))
-            findings.Add(new("PRIOR_CONSULTATION", "상담 이력이 있습니다. 상담의 경위와 관련성을 심사해야 합니다.", consultation.PartyId));
+            findings.Add(new("PRIOR_CONSULTATION", "상담 이력이 있습니다. 상담의 경위와 관련성을 심사해야 합니다.", consultation.PartyId,RecordTitle:$"{consultation.Id}: {consultation.Summary}",MatchBasis:"확인한 당사자 ID와 상담 당사자 일치"));
+
+        findings=findings.Select(f=>f.RecordTitle is null && f.MatterId is not null
+            ? f with {RecordTitle=registry.Matters.Single(m=>m.Id==f.MatterId).Title,MatchBasis="확인한 당사자 ID와 현재 사건 참여 역할 일치"}:f).ToList();
 
         return findings.Count == 0
-            ? new(IntakeStatus.NeedsReview, [], "intake-lawyer")
+            ? new(IntakeStatus.NeedsReview, [])
             : new(IntakeStatus.ConflictHold, findings.ToArray());
     }
 }

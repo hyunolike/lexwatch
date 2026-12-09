@@ -13,9 +13,10 @@ public record IntakeRelationship(string MatterId, string PartyId, IntakePartyRol
 public record IntakeConsultation(string Id, string PartyId, string Summary);
 public record IntakeRegistryData(IntakeParty[] Parties, IntakeMatter[] Matters, IntakeRelationship[] Relationships, IntakeConsultation[] Consultations);
 public record IntakeInput(string Sender, string Subject, string Body, IntakeKind Kind, string? ClientId, string? OpponentId, string? MatterId = null, string? ClaimedName = null, bool IdentityConfirmed = false);
-public record IntakeFinding(string Code, string Summary, string? PartyId = null, string? MatterId = null, bool BlocksClear = false);
+public record IntakeFinding(string Code, string Summary, string? PartyId = null, string? MatterId = null, bool BlocksClear = false, string? RecordTitle = null, string? MatchBasis = null);
 public record IntakeCheck(IntakeStatus Status, IntakeFinding[] Findings, string? Owner = null);
-public record IntakeSample(string Id, string Title, IntakeInput Input, string[] ClientOptions, string[] OpponentOptions, string[] MatterOptions);
+public record IntakeIdentityEvidence(string PartyId, string Note);
+public record IntakeSample(string Id, string Title, IntakeInput Input, string[] ClientOptions, string[] OpponentOptions, string[] MatterOptions, IntakeIdentityEvidence? IdentityEvidence = null);
 
 public static class IntakeJson
 {

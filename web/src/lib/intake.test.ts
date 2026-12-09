@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { intakeStatus, intakeError, decisionReason, eventLabel } from "./intake";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { intakeStatus, intakeError, decisionReason, eventLabel, intakeFetch, intakePost, findingEvidence } from "./intake";
+afterEach(()=>vi.unstubAllGlobals());
+
+it("다른 탭의 쿠키 변경에도 화면 역할을 모든 요청에 고정한다",async()=>{
+  const fetchMock=vi.fn().mockImplementation(()=>Promise.resolve(Response.json({})));
+  vi.stubGlobal("fetch",fetchMock);vi.stubGlobal("document",{cookie:"lw_role=partner"});
+  await intakeFetch("lawyer","");await intakeFetch("lawyer","/some-id");await intakePost("lawyer","/some-id/complete",{version:12});
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  for(const [,init] of fetchMock.mock.calls) expect(new Headers(init.headers).get("X-Demo-Role")).toBe("lawyer");
+});
+it("파트너 검사 근거에 실제 일치 당사자와 기록, 일치 방식을 표시한다",()=>{
+  expect(findingEvidence({partyId:"nuri",recordTitle:"consult-1 상담 기록",matchBasis:"확인 당사자 ID 일치"},[{id:"nuri",name:"누리캐피탈",emails:[],aliases:[]}])).toEqual(["누리캐피탈","consult-1 상담 기록","확인 당사자 ID 일치"]);
+});
 
 describe("업무지원 표시와 오류 계약", () => {
   it("보류를 수임 불가 확정으로 표시하지 않고 모든 상태를 구분한다", () => {

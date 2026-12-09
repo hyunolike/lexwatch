@@ -111,6 +111,11 @@ public class IntakeTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Contains(parties,p=>p.GetProperty("name").GetString()=="늘봄상사");
         Assert.DoesNotContain(parties,p=>p.GetProperty("name").GetString()=="김민수");
         Assert.All(parties,p=>Assert.Empty(p.GetProperty("emails").EnumerateArray()));
+        Assert.Null(d.GetProperty("request").GetProperty("scenarioId").GetString());
+        var visible=d.GetProperty("input").GetProperty("subject").GetString()+d.GetProperty("input").GetProperty("body").GetString();
+        foreach(var hidden in new[]{"과거","상담","자문","이력"}) Assert.DoesNotContain(hidden,visible);
+        var list=await Read(await lawyer.GetAsync("/api/intake"));
+        Assert.Null(list.GetProperty("requests")[0].GetProperty("scenarioId").GetString());
         Assert.Empty(d.GetProperty("findings").EnumerateArray());
         Assert.All(d.GetProperty("events").EnumerateArray(), e => Assert.Contains(e.GetProperty("kind").GetString(),new[]{"assigned","completed"}));
     }
@@ -143,6 +148,31 @@ public class IntakeTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest,(await c.PostAsJsonAsync("/api/intake/samples/new-clear",new {body="실제 메일"})).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await c.PostAsync("/api/intake/samples/no-such-sample",null)).StatusCode);
         await using var db=pg.CreateDb(); Assert.Empty(await db.Set<IntakeRequest>().ToListAsync());
+    }
+
+    [Fact]
+    public async Task Partner_sees_actual_matched_party_record_and_basis()
+    {
+        await using var f=Factory(); using var c=Client(f);
+        var id=await Receive(c,"past-consultation");
+        var d=await Read(await c.GetAsync($"/api/intake/{id}")); var finding=d.GetProperty("findings")[0];
+        Assert.Equal("nuri",finding.GetProperty("partyId").GetString());
+        Assert.Contains("consult-1",finding.GetProperty("recordTitle").GetString());
+        Assert.Contains("당사자",finding.GetProperty("matchBasis").GetString());
+    }
+
+    [Fact]
+    public async Task Ambiguous_identity_requires_the_fixed_corroborating_record()
+    {
+        await using var f=Factory();using var c=Client(f);var id=await Receive(c,"ambiguous-name");
+        var version=await Version(c,id);
+        var wrong=await c.PostAsJsonAsync($"/api/intake/{id}/parties",new{version,clientId="kim-2",opponentId="saebit",matterId=(string?)null});
+        Assert.Equal(HttpStatusCode.BadRequest,wrong.StatusCode);
+        Assert.Equal(version,await Version(c,id));
+        var d=await Read(await c.GetAsync($"/api/intake/{id}"));
+        Assert.Equal("kim-1",d.GetProperty("correction").GetProperty("identityEvidence").GetProperty("partyId").GetString());
+        (await c.PostAsJsonAsync($"/api/intake/{id}/parties",new{version,clientId="kim-1",opponentId="saebit",matterId=(string?)null})).EnsureSuccessStatusCode();
+        Assert.Equal("NeedsReview",(await Read(await c.GetAsync($"/api/intake/{id}"))).GetProperty("status").GetString());
     }
 
     [Fact]

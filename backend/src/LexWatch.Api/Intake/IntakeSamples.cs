@@ -25,7 +25,7 @@ public static class IntakeSamples
         [new("consult-1", "nuri", "누리캐피탈 상담 이력. 구체적 경위와 관련성을 심사해야 하는 가상 사례입니다.")]);
 
     private static IntakeSample New(string id, string title, string client, string opponent, string body, string? matter = null) => new(
-        id, title, new(Registry.Parties.Single(p => p.Id == client).Emails[0], title, body, IntakeKind.NewRequest, client, opponent, matter), [], [], []);
+        id, title, new(Registry.Parties.Single(p => p.Id == client).Emails[0], $"{Registry.Parties.Single(p=>p.Id==opponent).Name} 관련 검토 의뢰", body, IntakeKind.NewRequest, client, opponent, matter), [], [], []);
 
     public static IReadOnlyList<IntakeSample> All =>
     [
@@ -34,9 +34,9 @@ public static class IntakeSamples
         New("new-clear", "충돌 후보 없는 신규 의뢰", "neulbom", "saebit", "새빛유통과의 거래 검토를 의뢰합니다. 확인할 의뢰인은 늘봄상사입니다.\n가상 메일이며 수임 승낙이 아닙니다."),
         New("same-matter-opponent", "같은 사건 반대편의 수임 요청", "serim", "hanbit", "현재 계약 분쟁에서 한빛전자를 상대로 대리를 의뢰합니다.\n이미 한빛전자를 대리하는 관계를 확인하는 가상 사례입니다.", "labor-1"),
         New("other-matter-opponent", "진행 사건 상대방의 다른 의뢰", "serim", "saebit", "기존 계약 분쟁과 다른 거래 건을 새로 의뢰합니다.\n현재 상대방 관계를 먼저 심사해야 하는 가상 사례입니다."),
-        New("former-client", "과거 고객이 관련된 의뢰", "neulbom", "garam", "가람바이오와의 거래 건을 의뢰합니다.\n과거 자문의 관련성을 사람이 확인하는 가상 메일입니다."),
-        New("past-consultation", "기존 상담 당사자가 관련된 의뢰", "neulbom", "nuri", "누리캐피탈과의 거래 건을 의뢰합니다.\n과거 상담의 경위를 심사하는 가상 메일입니다."),
-        new("ambiguous-name", "동명이인과 새 주소 확인", new("kim@new.example", "김민수 신규 문의", "김민수입니다. 새빛유통과의 거래를 문의합니다.\n동명이인을 구분하는 가상 사례입니다.", IntakeKind.NewRequest, null, "saebit", ClaimedName: "김민수"), ["kim-1", "kim-2"], [], []),
+        New("former-client", "과거 고객이 관련된 의뢰", "neulbom", "garam", "가람바이오와의 거래 건을 의뢰합니다. 의뢰인은 늘봄상사입니다.\n가상 메일입니다."),
+        New("past-consultation", "기존 상담 당사자가 관련된 의뢰", "neulbom", "nuri", "누리캐피탈과의 거래 건을 의뢰합니다. 의뢰인은 늘봄상사입니다.\n가상 메일입니다."),
+        new("ambiguous-name", "동명이인과 새 주소 확인", new("kim@new.example", "김민수 신규 문의", "김민수입니다. 새빛유통과의 거래를 문의합니다.\n가상 메일입니다.", IntakeKind.NewRequest, null, "saebit", ClaimedName: "김민수"), ["kim-1", "kim-2"], [], [],new("kim-1","가상 추가 확인 자료: 기존 확인 주소 kim@one.example에서 새 주소 kim@new.example 사용을 확인했습니다. kim@two.example의 동명이인과 구분합니다.")),
         new("missing-opponent", "상대방 정보 보완", new("request@neulbom.example", "거래 검토 의뢰", "거래 검토를 의뢰합니다. 상대방 확인이 아직 필요합니다.\n가상 보완 자료에서 새빛유통을 확인할 수 있습니다.", IntakeKind.NewRequest, "neulbom", null), [], ["saebit"], []),
     ];
 

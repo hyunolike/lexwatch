@@ -180,6 +180,8 @@ Deep Agents 모드에는 실제 `deepagents==0.7.46` 하네스를 연결했습�
 
 ## 검증 결과와 한계
 
+업무지원 추가 후 .NET 406개, 웹 Vitest 374개와 CSS 13개, Python 315개를 통과했습니다. 고정 가상 메일의 역할별 노출과 중복 접수, 관계 버전 변경과 오래된 결정 거절을 검사했습니다. [업무지원 검증](docs/features/client-intake/reviews/2026-12-09-validation.md)
+
 아래는 **2026-12-09 Deep Agents 구현과 운영 검증 기록**입니다. [구현 검증](docs/features/deep-agents/tasks.md) · [운영 검증](docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md) · [병합 이후 CI와 배포](https://github.com/hyunolike/lexwatch/actions/runs/48208263287)
 
 | 확인한 범위 | 결과와 해석 |

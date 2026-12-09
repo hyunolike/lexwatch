@@ -1,7 +1,7 @@
 namespace LexWatch.Api.Intake;
 
 public record IntakeReceipt(Guid Id, string Status, bool Created);
-public record IntakeSummary(Guid Id,string ScenarioId,string Subject,string Status,string? Owner,uint Version,DateTimeOffset UpdatedAt);
+public record IntakeSummary(Guid Id,string? ScenarioId,string Subject,string Status,string? Owner,uint Version,DateTimeOffset UpdatedAt);
 public record IntakeNoticeDto(Guid Id,Guid RequestId,string Kind,DateTimeOffset CreatedAt,DateTimeOffset? ReadAt);
 public record IntakeList(IntakeSummary[] Requests,IntakeNoticeDto[] Notices,bool SampleMode=true);
 public record IntakeEventDto(string Kind,string? ReasonCode,string ActorRole,DateTimeOffset At);

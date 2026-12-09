@@ -9,7 +9,7 @@ public class IntakeService(LexWatchDb db,TimeProvider time)
     private static IntakeFailure Failure(int status,string code,string message)=>new(status,code,message);
     private static bool Visible(IntakeRequest r,string role)=>role==DemoRoles.Partner || role==DemoRoles.Lawyer && r.Status is IntakeStatus.Assigned or IntakeStatus.Completed;
     private IQueryable<IntakeRequest> Scope(string role)=>db.Set<IntakeRequest>().AsNoTracking().Where(r=>role==DemoRoles.Partner || role==DemoRoles.Lawyer && (r.Status==IntakeStatus.Assigned || r.Status==IntakeStatus.Completed));
-    private static IntakeSummary Summary(IntakeRequest r)=>new(r.Id,r.ScenarioId,IntakeJson.Read<IntakeInput>(r.InputJson).Subject,r.Status.ToString(),r.Owner,r.Version,r.UpdatedAt);
+    private static IntakeSummary Summary(IntakeRequest r,string role)=>new(r.Id,role==DemoRoles.Partner?r.ScenarioId:null,IntakeJson.Read<IntakeInput>(r.InputJson).Subject,r.Status.ToString(),r.Owner,r.Version,r.UpdatedAt);
     private async Task<IntakeRegistry> RegistryLock(CancellationToken ct)
     {
         await IntakeStorage.EnsureAsync(db,false,ct);
@@ -45,7 +45,7 @@ public class IntakeService(LexWatchDb db,TimeProvider time)
         var rows=await Scope(role).OrderByDescending(r=>r.UpdatedAt).Take(100).ToArrayAsync(ct);
         var notices=await db.Set<IntakeNotice>().AsNoTracking().Where(n=>n.Audience==role).OrderByDescending(n=>n.CreatedAt)
             .Select(n=>new IntakeNoticeDto(n.Id,n.RequestId,n.Kind,n.CreatedAt,n.ReadAt)).ToArrayAsync(ct);
-        return new(rows.Select(Summary).ToArray(),notices);
+        return new(rows.Select(r=>Summary(r,role)).ToArray(),notices);
     }
     public async Task<IntakeDetail> Detail(Guid id,string role,CancellationToken ct)
     {
@@ -67,7 +67,7 @@ public class IntakeService(LexWatchDb db,TimeProvider time)
         var parties=IntakeJson.Read<IntakeRegistryData>(registry.DataJson).Parties;
         var visibleParties=partner?parties:parties.Where(p=>p.Id==input.ClientId || p.Id==input.OpponentId)
             .Select(p=>new IntakeParty(p.Id,p.Name,[],[])).ToArray();
-        return new(Summary(r),input,partner?check.Findings:[],events,visibleParties,
+        return new(Summary(r,role),input,partner?check.Findings:[],events,visibleParties,
             partner&&!IntakePolicy.IsFinal(r.Status)?IntakeSamples.Find(r.ScenarioId):null,actions.ToArray(),clearReason);
     }
     public async Task<IntakeRegistryData> Registry(CancellationToken ct)
@@ -96,7 +96,9 @@ public class IntakeService(LexWatchDb db,TimeProvider time)
                 static bool Allowed(string? value,string? current,string[] options)=>value==current || value is not null && options.Contains(value);
                 if(parties is null || !Allowed(parties.ClientId,input.ClientId,sample.ClientOptions) || !Allowed(parties.OpponentId,input.OpponentId,sample.OpponentOptions) || !Allowed(parties.MatterId,input.MatterId,sample.MatterOptions))
                     throw Failure(400,"INVALID_PARTIES","이 샘플에서 확인할 수 있는 당사자만 선택해 주세요.");
-                r.InputJson=IntakeJson.Write(input with {ClientId=parties.ClientId,OpponentId=parties.OpponentId,MatterId=parties.MatterId,IdentityConfirmed=input.IdentityConfirmed || sample.ClientOptions.Contains(parties.ClientId!)});
+                if(sample.ClientOptions.Length>0 && (sample.IdentityEvidence is null || parties.ClientId!=sample.IdentityEvidence.PartyId))
+                    throw Failure(400,"IDENTITY_UNVERIFIED","추가 확인 자료와 일치하는 당사자를 선택해야 합니다.");
+                r.InputJson=IntakeJson.Write(input with {ClientId=parties.ClientId,OpponentId=parties.OpponentId,MatterId=parties.MatterId,IdentityConfirmed=input.IdentityConfirmed || sample.IdentityEvidence is { } proof && proof.PartyId==parties.ClientId});
                 await ApplyCheck(r,registry,ct); Event(r,"parties_rechecked",role);
             }
             else if(operation=="recheck") {await ApplyCheck(r,registry,ct); Event(r,"rechecked",role);}
