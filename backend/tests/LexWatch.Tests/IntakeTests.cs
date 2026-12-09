@@ -107,6 +107,10 @@ public class IntakeTests(PostgresFixture pg) : IAsyncLifetime
         using var lawyer = Client(f,"lawyer"); var text = await lawyer.GetStringAsync($"/api/intake/{id}");
         Assert.DoesNotContain("PRIOR_CONSULTATION",text); Assert.DoesNotContain("FORMER_RELATIONSHIP",text);
         var d = JsonDocument.Parse(text).RootElement;
+        var parties=d.GetProperty("partyOptions").EnumerateArray().ToArray();
+        Assert.Contains(parties,p=>p.GetProperty("name").GetString()=="늘봄상사");
+        Assert.DoesNotContain(parties,p=>p.GetProperty("name").GetString()=="김민수");
+        Assert.All(parties,p=>Assert.Empty(p.GetProperty("emails").EnumerateArray()));
         Assert.Empty(d.GetProperty("findings").EnumerateArray());
         Assert.All(d.GetProperty("events").EnumerateArray(), e => Assert.Contains(e.GetProperty("kind").GetString(),new[]{"assigned","completed"}));
     }

@@ -62,9 +62,12 @@ public class IntakeService(LexWatchDb db,TimeProvider time)
             { actions.Add("clear"); clearReason=check.Findings.Length==0?"no_hits_reviewed":"prior_history_reviewed"; }
         }
         if(role==DemoRoles.Lawyer && r.Status==IntakeStatus.Assigned) actions.Add("complete");
-        var registry=partner?await db.Set<IntakeRegistry>().AsNoTracking().SingleAsync(ct):null;
-        return new(Summary(r),IntakeJson.Read<IntakeInput>(r.InputJson),partner?check.Findings:[],events,
-            registry is null?[]:IntakeJson.Read<IntakeRegistryData>(registry.DataJson).Parties,
+        var registry=await db.Set<IntakeRegistry>().AsNoTracking().SingleAsync(ct);
+        var input=IntakeJson.Read<IntakeInput>(r.InputJson);
+        var parties=IntakeJson.Read<IntakeRegistryData>(registry.DataJson).Parties;
+        var visibleParties=partner?parties:parties.Where(p=>p.Id==input.ClientId || p.Id==input.OpponentId)
+            .Select(p=>new IntakeParty(p.Id,p.Name,[],[])).ToArray();
+        return new(Summary(r),input,partner?check.Findings:[],events,visibleParties,
             partner&&!IntakePolicy.IsFinal(r.Status)?IntakeSamples.Find(r.ScenarioId):null,actions.ToArray(),clearReason);
     }
     public async Task<IntakeRegistryData> Registry(CancellationToken ct)

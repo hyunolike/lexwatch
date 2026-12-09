@@ -18,6 +18,7 @@ const PAGES: { href: string; label: string; admin?: boolean }[] = [
   { href: "/runs", label: "실행 이력" },
   { href: "/inbox", label: "알림함" },
   { href: "/radar", label: "법안 레이더" },
+  { href: "/intake", label: "업무지원" },
   { href: "/ops", label: "운영 현황", admin: true },
   { href: "/governance", label: "AI 사용 기록", admin: true },
   { href: "/design-system", label: "디자인 시스템" },
