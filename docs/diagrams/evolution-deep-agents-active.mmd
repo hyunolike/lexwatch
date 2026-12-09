@@ -1,0 +1,13 @@
+flowchart LR
+  accTitle: Python 루프에서 LangGraph와 Deep Agents까지의 변화
+  accDescr: 이전 루프는 단계 전체를 재시도한다. LangGraph는 완료 지점 저장과 복귀 경로를 제공한다. Deep Agents는 그 위에 계획과 조사 위임 및 가상 메모를 추가했지만 현재 운영에 사용한다. 어느 모드에서도 최종 업무 저장과 사람 승인은 .NET이 담당한다.
+  old["Python 루프 · 이전 구조\n한 에이전트의 도구 루프\n중단 시 분석 단계 재시도"] -->|복구 기반 추가| current["LangGraph · 복구 기반과 복귀 경로\n완료 지점 저장과 재개\n같은 입력과 누적 예산 유지"]
+  current -->|조사 방식 확장| deep["Deep Agents · 현재 운영\n필요 시 계획과 원문 조사 위임\n분석별 가상 메모\nLangGraph 위에서 실행"]
+  common["모든 모드의 업무 경계\n.NET이 업무 상태와 최종 저장 담당\n사람이 초안과 근거를 대조하고 승인"]
+  old --- common
+  current --- common
+  deep --- common
+  classDef live fill:#dff2eb,stroke:#438463,color:#244e38
+  classDef prior fill:#eef4f8,stroke:#526c7d,color:#172b3a
+  class current prior
+  class deep live

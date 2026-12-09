@@ -1,7 +1,7 @@
 # Deep Agents 도입 요구사항
 
 - 날짜: 2026-12-09
-- 상태: 2026-12-09 설계 및 구현 승인. 구현과 운영 검증 진행.
+- 상태: 2026-12-09 구현과 운영 활성화 검증 완료. 기존 Groq 선택으로 Deep Agents 운영.
 - 기준 코드: `5edc0ae`
 - 관련: [설계](design.md), [SDK 확인](research.md), [진행 상태](tasks.md), [기존 근거·복구 요구사항](../agent-reliability/spec.md)
 

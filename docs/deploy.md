@@ -141,9 +141,9 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 
 ### Deep Agents 실행 모드
 
-`AGENT_RUNTIME=deepagents`는 실제 Deep Agents 하네스를 `deepagents-v1` namespace에서 실행한다. 기존 전용 DSN과 역할을 재사용하며 별도 업무 스키마 migration은 없다. `legacy`와 `langgraph`도 유지한다. 2026-12-09 코드 배포 후 실제 공급자 한도와 출력 오류로 활성화 조건을 통과하지 못해 운영은 `langgraph`로 복귀했다. [실제 운영 검증](features/deep-agents/reviews/2026-12-09-production-activation.md)과 [진행 상태](features/deep-agents/tasks.md)를 기준으로 본다.
+`AGENT_RUNTIME=deepagents`는 실제 Deep Agents 하네스를 `deepagents-v1` namespace에서 실행한다. 기존 전용 DSN과 역할을 재사용하며 별도 업무 스키마 migration은 없다. `legacy`와 `langgraph`도 유지한다. 2026-12-09 초기 전환은 공급자 한도와 출력 오류로 보류했으나, native 제출 보완 후 실제 재시작과 단일 초안 저장, 복귀·재활성화를 통과했다. 현재 운영은 `deepagents`, 공급자는 기존 `groq`를 명시 선택한다. 자동 공급자 경로 복원은 Cloudflare 정상화 후 검증한다. [실제 운영 검증](features/deep-agents/reviews/2026-12-09-production-activation-v2.md)과 [진행 상태](features/deep-agents/tasks.md)를 기준으로 본다.
 
-전환 전 CI, 잠금과 저장 권한, 실제 공급자 계획/위임, 자식 프로세스 재개와 512MiB 컨테이너를 확인한다. 수집과 데모 초기화 예약을 원래 상태와 함께 기록하고 전환 시간 동안 중지한다. Pending/Running/RetryScheduled 단계가 없어질 때까지 기다린 후 **AI의 AGENT_RUNTIME만 변경**하고 검증한 SHA로 재배포한다. health뿐 아니라 `/analyze`의 `analysis.runtime=deepagents`와 도구 이력을 확인한다. 원문 조회 저장 후 실제 AI 재시작, 같은 분석 ID 재개, .NET 자동 재시도의 입력 고정과 초안 1개 저장을 검사한다.
+전환 전 CI, 잠금과 저장 권한, 실제 공급자 계획/위임, 자식 프로세스 재개와 512MiB 컨테이너를 확인한다. 수집과 데모 초기화 예약을 원래 상태와 함께 기록하고 전환 시간 동안 중지한다. Pending/Running/RetryScheduled 단계가 없어질 때까지 기다린 후 **AI의 실행 모드를 변경하고 필요한 기존 공급자 선택을 기록**하고 검증한 SHA로 재배포한다. health뿐 아니라 `/analyze`의 `analysis.runtime=deepagents`와 도구 이력을 확인한다. 원문 조회 저장 후 실제 AI 재시작, 같은 분석 ID 재개, .NET 자동 재시도의 입력 고정과 초안 1개 저장을 검사한다.
 
 복귀는 진행 중 단계를 비운 뒤 `AGENT_RUNTIME=langgraph`로 같은 코드 SHA를 재배포한다. 분석 ID별 예산 장부와 기존 체크포인트는 지우지 않는다. 다른 모드의 완료 캐시는 사용하지 않으며 이전 모드로 돌아가면 대상 thread만 새로 시작한다. deepagents 재활성화 후 예약 상태를 원복한다. 저장소 장애 시 자동으로 다른 모드에 넘기지 않는다.
 
