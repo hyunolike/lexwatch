@@ -38,3 +38,15 @@ AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .v
 출력 보완 최종 Python 회귀 결과는 실제 PostgreSQL에서 315개 통과, 생략 0개다.
 
 운영 전환에서는 계속 일일 한도 소진을 반환하는 Cloudflare의 반복 재시도를 피하도록 이미 연결된 Groq를 명시 선택한다. 기존 Groq 모델과 키, 과금 및 분석 예산은 유지한다. 원래 선택값 `auto`를 기록하며, 자동 공급자 경로 복원은 Cloudflare 정상화 후 별도 검증한다.
+
+## 운영 전환 후 README 비교와 구조도
+
+- [x] LangGraph와 현재 Deep Agents를 직접 비교하는 새 3D 그림과 항목별 표 추가
+- [x] 현재 시스템 구조도에 Deep Agents, LangGraph 기반 재개, 별도 복귀 모드와 기존 Groq 선택 반영
+- [x] 두 PNG와 Mermaid/SVG, 생성 및 화살표 보정 프롬프트 보존
+- [x] `7534500`의 README 전문을 상대 링크만 조정해 보관하고 이력에 연결
+- [x] 기존 그림과 보관 문서 등 58개 자산의 Git blob 일치 확인
+- [x] Mermaid 2종 렌더링, PNG/SVG 형식과 문서 상대 링크·앵커 검사 통과
+- [x] README 브라우저 렌더링에서 이미지 7개 로딩과 가로 넘침 없음 확인. 새 두 그림과 표 배치 확인
+
+[새 그림과 구현 근거](../../diagrams/production-deep-agents-illustrations.md), [이번 개편 전 README](../../history/README-before-production-comparison-2026-12-09.md). 문서와 그림만 변경했으며 기능 및 운영 설정 변경은 없다.
