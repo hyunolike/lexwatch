@@ -1,6 +1,6 @@
 # Deep Agents 도입 진행 상태
 
-2026-12-09 사용자가 설계와 구현, 검증 조건 충족 후 운영 전환을 승인했다. 실제 SDK 하네스 구현과 로컬 검증을 마쳤으며 운영 모드는 아직 `langgraph`다.
+2026-12-09 사용자가 설계와 구현, 검증 조건 충족 후 운영 전환을 승인했다. 실제 SDK 구현과 운영 코드 배포를 마쳤다. 운영 활성화 검증은 공급자 한도와 출력 오류로 보류했고 운영 모드는 `langgraph`로 복귀했다. [실제 운영 검증과 남은 조건](reviews/2026-12-09-production-activation.md).
 
 | 항목 | 상태와 근거 |
 |---|---|
@@ -16,7 +16,8 @@
 | 고정 계약 평가 | v3 동일 데이터와 공급자 조건에서 legacy/langgraph/deepagents 각 40/40. [Deep Agents 결과](../../../eval/results/deepagents_contract_v3_2026-12-09.json), [LangGraph](../../../eval/results/langgraph_contract_v3_2026-12-09.json), [legacy](../../../eval/results/legacy_contract_v3_2026-12-09.json) |
 | 실제 공급자 격리 검증 | Cloudflare: 계획→원문 조사 위임→인용 검증→초안 완료. 모델 6, 물리 공급자 6, 도구 3, 원문 HTTP 1, 24.4초. 저장된 결과 재사용 확인 |
 | 제한 컨테이너 | Linux 512MiB 제한, health와 DB 분석/완료 응답 재사용 통과. 단일 scripted 분석 최대 RSS 113,639,424 bytes, 종료 직전 cgroup 129,740,800 bytes. 새 이미지 자체는 CI 빌드로 확인 |
-| CI와 배포 | PR CI, 실제 Docker 빌드와 운영 전환은 진행 중 |
+| CI와 코드 배포 | [PR #54](https://github.com/hyunolike/lexwatch/pull/54) 병합. [main CI와 웹/API/AI 배포](https://github.com/hyunolike/lexwatch/actions/runs/48189354010) 모두 성공, SHA `04b44ee` |
+| 운영 활성화 | 원문 조회 후 실제 재시작과 같은 ID 재개, HTTP 1회 유지 관찰. 공급자 한도/출력 오류로 최종 초안 완료 조건 미통과. LangGraph 복귀. .NET 단일 초안과 최종 재활성화는 미완료 |
 
 계약 평가 v3는 원문 문자 일치만 지원 판정하는 고정 공급자를 사용한다. 예상 정답은 평가 단계에만 쓰고 공급자 입력으로 넣지 않는다. v2와 검증 공급자 조건이 다르므로 v2 대비 정확도 향상을 주장하지 않는다. 실제 모델 법률 정확도, 다중 인스턴스 부하와 장기 유휴 성능은 측정하지 않았다.
 

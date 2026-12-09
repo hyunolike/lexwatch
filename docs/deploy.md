@@ -141,7 +141,7 @@ Render는 배포 중 헬스체크가 통과할 때까지 이전 인스턴스와 
 
 ### Deep Agents 실행 모드
 
-`AGENT_RUNTIME=deepagents`는 실제 Deep Agents 하네스를 `deepagents-v1` namespace에서 실행한다. 기존 전용 DSN과 역할을 재사용하며 별도 업무 스키마 migration은 없다. `legacy`와 `langgraph`도 유지한다. 실제 활성화 상태는 [Deep Agents 진행 상태](features/deep-agents/tasks.md)를 기준으로 본다.
+`AGENT_RUNTIME=deepagents`는 실제 Deep Agents 하네스를 `deepagents-v1` namespace에서 실행한다. 기존 전용 DSN과 역할을 재사용하며 별도 업무 스키마 migration은 없다. `legacy`와 `langgraph`도 유지한다. 2026-12-09 코드 배포 후 실제 공급자 한도와 출력 오류로 활성화 조건을 통과하지 못해 운영은 `langgraph`로 복귀했다. [실제 운영 검증](features/deep-agents/reviews/2026-12-09-production-activation.md)과 [진행 상태](features/deep-agents/tasks.md)를 기준으로 본다.
 
 전환 전 CI, 잠금과 저장 권한, 실제 공급자 계획/위임, 자식 프로세스 재개와 512MiB 컨테이너를 확인한다. 수집과 데모 초기화 예약을 원래 상태와 함께 기록하고 전환 시간 동안 중지한다. Pending/Running/RetryScheduled 단계가 없어질 때까지 기다린 후 **AI의 AGENT_RUNTIME만 변경**하고 검증한 SHA로 재배포한다. health뿐 아니라 `/analyze`의 `analysis.runtime=deepagents`와 도구 이력을 확인한다. 원문 조회 저장 후 실제 AI 재시작, 같은 분석 ID 재개, .NET 자동 재시도의 입력 고정과 초안 1개 저장을 검사한다.
 

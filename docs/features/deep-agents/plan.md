@@ -70,13 +70,15 @@
 
 **Files:** `ai/tests/test_deep_persistence.py`, `scripts/eval_agent.py` (if needed to select runtime), results under `eval/results/`, feature reviews/tasks and deployment/readme records.
 
-- [ ] Write RED actual PostgreSQL tests for saved parent and delegated tool recovery, full child-process termination/new-process resume, completed replay, mode switching preserving budgets, stale child writes, lost lock, unsafe/oversize state and pending writes.
-- [ ] Fix only observed integration defects, retaining every assertion; run all AI tests with `AGENT_TEST_DSN` against a disposable local PostgreSQL. Expect no skipped DB checks.
-- [ ] Run existing 40-case contract evaluation and a runtime-specific scripted Deep Agents evaluation with preserved dataset/provider conditions. Record holds and calls, not legal accuracy claims.
-- [ ] Run .NET, web, API contract and Docker builds. Start actual AI container and test keyless health/analyze without external credentials. Test real provider planning/delegation and legal-source lookup in isolation, measure memory under 512MiB.
-- [ ] Request independent whole-branch review with the approved design and Review Focus. Resolve material findings with failing regression tests and rerun affected checks.
+- [x] Write RED actual PostgreSQL tests for saved parent and delegated tool recovery, full child-process termination/new-process resume, completed replay, mode switching preserving budgets, stale child writes, lost lock, unsafe/oversize state and pending writes.
+- [x] Fix only observed integration defects, retaining every assertion; run all AI tests with `AGENT_TEST_DSN` against a disposable local PostgreSQL. Expect no skipped DB checks.
+- [x] Run existing 40-case contract evaluation and a runtime-specific scripted Deep Agents evaluation with preserved dataset/provider conditions. Record holds and calls, not legal accuracy claims.
+- [x] Run .NET, web, API contract and Docker builds. Start actual AI container and test keyless health/analyze without external credentials. Test real provider planning/delegation and legal-source lookup in isolation, measure memory under 512MiB.
+- [x] Request independent whole-branch review with the approved design and Review Focus. Resolve material findings with failing regression tests and rerun affected checks.
 - [ ] Open PR, wait required CI and merge. Drain active analyses, change only selected runtime configuration, deploy actual reviewed SHA, verify health, same-input restart recovery and .NET single-draft save, then real langgraph rollback and deepagents reactivation. Preserve checkpoints, budget and schedules; record actual evidence. If activation criteria fail, keep langgraph and report the exact remaining blocker.
 
 ## Traceability and execution record
 
 Task 1 covers model/serialization; Task 2 harness/guarded sources; Task 3 mode and API; Task 4 recovery, evaluation and rollout. Progress, test evidence and justified interface adjustments are recorded in this plan's SDD ledger and summarized in [tasks](tasks.md). Deployment reports are feature artifacts, not a worklog.
+
+Task 4 rollout status: PR/merge/deploy completed, but live-provider quota and final-output failures prevented the final draft and .NET activation gates. Production returned to langgraph. See the production report; do not mark the remaining rollout step complete.
