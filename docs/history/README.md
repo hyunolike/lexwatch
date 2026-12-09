@@ -4,6 +4,7 @@
 
 ## 이전 README
 
+- [2026-12-09 Deep Agents 활성화 반영 전 보관본](README-before-deep-agents-activation-2026-12-09.md): `b781d9e` 기준 README 전문과 보류 당시 그림을 보존했다. 당시 설명과 수치를 유지하고 상대 링크만 조정했다.
 - [2026-12-09 Deep Agents 그림 개편 전 보관본](README-before-deep-agents-visual-refresh-2026-12-09.md): `f73d38b` 시점의 전체 README. 이전 LangGraph 설명과 Deep Agents 구현 및 활성화 보류 기록을 함께 보존했으며 상대 링크만 조정했다. 당시 그림 파일도 그대로 남겼다.
 - [2026-12-09 구성 개편 전 보관본](README-before-audience-refresh-2026-12-09.md): `4779b6f` 시점의 전체 README. LangGraph 운영 전환과 3D 전후 비교 그림을 포함한다. 서비스 소개와 설계 설명의 순서를 재구성하기 전 내용을 보존했으며, 상대 링크만 보관 위치에 맞췄다.
 - [2026-12-08 개편 전 보관본](README-before-refresh-2026-12-08.md): `43d344f` 시점의 전체 README. 상대 링크만 보관 위치에 맞췄다. 기존 화면, 사용 가이드, 크리틱 20건 평가와 검색 36질의 평가, 초기 구현의 한계와 참고 자료를 포함한다.
@@ -24,12 +25,17 @@
 | 2026-12-08 | 원문과 인용 검증, 고정 입력과 소유권 기반 저장, 선택형 LangGraph 재개 추가 및 코드 배포 | [#46](https://github.com/hyunolike/lexwatch/pull/46), [명세](../features/agent-reliability/spec.md), [최종 검증](../features/agent-reliability/tasks.md) |
 | 2026-12-08 | 세션 풀러의 스키마와 잠금 PID 보완, 운영 LangGraph 활성화와 실제 재시작·legacy 복귀 검증 | [#48](https://github.com/hyunolike/lexwatch/pull/48), [운영 전환 기록](../features/agent-reliability/reviews/2026-12-08-production-activation.md) |
 | 2026-12-09 | Deep Agents 하네스 구현과 코드 배포. 실제 활성화 검증 실패 후 LangGraph 복귀, 예약 복원 | [#54](https://github.com/hyunolike/lexwatch/pull/54), [#55](https://github.com/hyunolike/lexwatch/pull/55), [운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation.md) |
+| 2026-12-09 | Native 후보 제출 호환성 보완 후 Deep Agents 운영 전환, 실제 재시작과 .NET 단일 초안, 복귀·재활성화 검증 | [#57](https://github.com/hyunolike/lexwatch/pull/57), [최종 운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation-v2.md) |
 
 ## Deep Agents 추가와 문서 개편
 
 [PR #54](https://github.com/hyunolike/lexwatch/pull/54)에서 실제 Deep Agents 하네스, 계획과 한 단계 원문 조사 위임, 공개 상태 codec과 공유 예산을 구현했다. [PR #55](https://github.com/hyunolike/lexwatch/pull/55)에는 실제 운영 검증과 LangGraph 복귀, 수집 예약 복원 결과를 기록했다. 코드 배포와 Deep Agents 운영 활성화는 구분한다. [검증 결과와 남은 조건](../features/deep-agents/reviews/2026-12-09-production-activation.md)
 
+[PR #57](https://github.com/hyunolike/lexwatch/pull/57)에서 native 후보 제출을 정식 등록한 뒤 실제 재시작 복구와 완료 replay, .NET 재시도 및 단일 초안, 실제 복귀와 Deep Agents 재활성화를 통과했다. 현재 운영은 Deep Agents와 기존 Groq 선택이다. [최종 운영 기록](../features/deep-agents/reviews/2026-12-09-production-activation-v2.md). 초기 실패 기록은 그대로 보존한다.
+
 이후 README를 현재 상태 중심으로 정리하고 배너, 시스템 구조, 업무 흐름, 분석 실행과 에이전트 변화 그림을 새로 제작했다. [그림과 생성 프롬프트](../diagrams/deep-agents-3d-illustrations.md)
+
+[현재 운영 상태 그림](../diagrams/deep-agents-active-3d-illustrations.md)과 [보류 당시 그림](../diagrams/deep-agents-3d-illustrations.md)은 별도 파일이며 이전 자산을 덮어쓰지 않았다.
 
 | 이전 그림 | 보존된 원본과 설명 |
 |---|---|

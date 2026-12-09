@@ -75,13 +75,13 @@
 - [x] Run existing 40-case contract evaluation and a runtime-specific scripted Deep Agents evaluation with preserved dataset/provider conditions. Record holds and calls, not legal accuracy claims.
 - [x] Run .NET, web, API contract and Docker builds. Start actual AI container and test keyless health/analyze without external credentials. Test real provider planning/delegation and legal-source lookup in isolation, measure memory under 512MiB.
 - [x] Request independent whole-branch review with the approved design and Review Focus. Resolve material findings with failing regression tests and rerun affected checks.
-- [ ] Open PR, wait required CI and merge. Drain active analyses, change only selected runtime configuration, deploy actual reviewed SHA, verify health, same-input restart recovery and .NET single-draft save, then real langgraph rollback and deepagents reactivation. Preserve checkpoints, budget and schedules; record actual evidence. If activation criteria fail, keep langgraph and report the exact remaining blocker.
+- [x] Open PR, wait required CI and merge. Drain active analyses, change only selected runtime configuration, deploy actual reviewed SHA, verify health, same-input restart recovery and .NET single-draft save, then real langgraph rollback and deepagents reactivation. Preserve checkpoints, budget and schedules; record actual evidence. If activation criteria fail, keep langgraph and report the exact remaining blocker.
 
 ## Traceability and execution record
 
 Task 1 covers model/serialization; Task 2 harness/guarded sources; Task 3 mode and API; Task 4 recovery, evaluation and rollout. Progress, test evidence and justified interface adjustments are recorded in this plan's SDD ledger and summarized in [tasks](tasks.md). Deployment reports are feature artifacts, not a worklog.
 
-Task 4 rollout status: PR/merge/deploy completed, but live-provider quota and final-output failures prevented the final draft and .NET activation gates. Production returned to langgraph. See the production report; do not mark the remaining rollout step complete.
+Initial Task 4 rollout status (before output compatibility fix): PR/merge/deploy completed, but live-provider quota and final-output failures prevented the final draft and .NET activation gates. Production returned to langgraph. See the production report; do not mark the remaining rollout step complete.
 
 ## Task 5: Native final candidate submission compatibility
 
@@ -91,8 +91,10 @@ Regression: Groq rejects an undeclared `JSON` call after delegated research. Reg
 - [x] Implement parent-only submitted candidate state and validated return_direct tool. Verify native and plain paths plus actual PostgreSQL recovery/replay.
 - [x] Replay recorded public parent messages with real Groq; verify registered tool output and common source checks, then run full Python suite and same 40-case contract evaluation.
 - [x] Independent focused review of return_direct boundary, native schema, persisted public state and budget handling.
-- [ ] PR/CI/merge/deploy; drain and activate deepagents, verify actual restart/replay and .NET single-draft persistence, rollback/reactivation while preserving schedules. Record actual outcomes; retain langgraph if gates fail.
+- [x] PR/CI/merge/deploy; drain and activate deepagents, verify actual restart/replay and .NET single-draft persistence, rollback/reactivation while preserving schedules. Record actual outcomes; retain langgraph if gates fail.
 
 ### Task 5 operating-provider ruling
 
 Repeated production preflight still returns Cloudflare HTTP429/error4006 (daily free allocation exhausted). For actual activation, explicitly select the already-configured Groq provider with `LLM_PROVIDER=groq` instead of retrying the unavailable primary on each new instance. Preserve the configured Groq model, both provider credentials, billing, and all budgets. This is an operating routing override, not a new provider implementation. Record the old selector (`auto`) and final selector; keep it through rollback/reactivation so restart validation uses the available provider without priming a circuit-breaker. Cost: automatic primary recovery/failover is not used until the operator verifies Cloudflare and restores `auto`. Production verification must still pass from a fresh process under the same limits.
+
+Final rollout: PR57/b781d9e passed production restart and completed replay, .NET frozen-input retry/draft1/all critics success, actual langgraph rollback and deepagents reactivation. Same probe models/providers1→2→3; original completed result and counts unchanged. Schedules restored. Current selector Groq, runtime deepagents. See production-activation-v2 report.

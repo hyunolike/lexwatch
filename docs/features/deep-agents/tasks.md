@@ -1,6 +1,6 @@
 # Deep Agents 도입 진행 상태
 
-2026-12-09 사용자가 설계와 구현, 검증 조건 충족 후 운영 전환을 승인했다. 실제 SDK 구현과 운영 코드 배포를 마쳤다. 운영 활성화 검증은 공급자 한도와 출력 오류로 보류했고 운영 모드는 `langgraph`로 복귀했다. [실제 운영 검증과 남은 조건](reviews/2026-12-09-production-activation.md).
+2026-12-09 사용자가 설계와 구현, 검증 조건 충족 후 운영 전환을 승인했다. 실제 SDK 구현과 운영 코드 배포를 마쳤다. 첫 운영 활성화 검증은 보류했으나 출력 제출을 보완한 뒤 전환 조건을 통과했다. 현재 `deepagents`와 기존 `groq`를 명시 선택해 운영한다. [최종 운영 검증](reviews/2026-12-09-production-activation-v2.md).
 
 | 항목 | 상태와 근거 |
 |---|---|
@@ -11,13 +11,13 @@
 | API와 업무 연결 | 세 모드 선택, OpenAPI/C# 동시 생성, .NET 실행 요약에 `deepagents` |
 | 복구 | 실제 자식 프로세스 강제 종료 후 새 프로세스 재개. 원문 HTTP 1회 유지, 모델 6회, 도구 시도 3회. 완료 응답 재요청은 추가 호출 없음 |
 | 적대적 상태 검사 | 동시 pending writes 합산 제한, 비밀정보 차단, 손상 codec, 원문 충돌과 모드 복귀 예산 보존 |
-| 코드 검토 | Important 5건 수정, 회귀 검사 RED→GREEN. [검토와 조치](reviews/2026-12-09-code-review.md) |
-| 로컬 테스트 | Python 308개 통과(실제 PostgreSQL, 생략 0), .NET 371개 통과(생략 0), 웹 Vitest 368개와 CSS 13개 통과 |
+| 코드 검토 | 초기 Important 5건 수정과 native 제출 호환성 보완, 회귀 검사 RED→GREEN. [검토와 조치](reviews/2026-12-09-code-review.md) |
+| 로컬 테스트 | Python 315개 통과(실제 PostgreSQL, 생략 0), .NET 371개 통과(생략 0), 웹 Vitest 368개와 CSS 13개 통과 |
 | 고정 계약 평가 | v3 동일 데이터와 공급자 조건에서 legacy/langgraph/deepagents 각 40/40. [Deep Agents 결과](../../../eval/results/deepagents_contract_v3_2026-12-09.json), [LangGraph](../../../eval/results/langgraph_contract_v3_2026-12-09.json), [legacy](../../../eval/results/legacy_contract_v3_2026-12-09.json) |
 | 실제 공급자 격리 검증 | Cloudflare: 계획→원문 조사 위임→인용 검증→초안 완료. 모델 6, 물리 공급자 6, 도구 3, 원문 HTTP 1, 24.4초. 저장된 결과 재사용 확인 |
 | 제한 컨테이너 | Linux 512MiB 제한, health와 DB 분석/완료 응답 재사용 통과. 단일 scripted 분석 최대 RSS 113,639,424 bytes, 종료 직전 cgroup 129,740,800 bytes. 새 이미지 자체는 CI 빌드로 확인 |
-| CI와 코드 배포 | [PR #54](https://github.com/hyunolike/lexwatch/pull/54) 병합. [main CI와 웹/API/AI 배포](https://github.com/hyunolike/lexwatch/actions/runs/48189354010) 모두 성공, SHA `04b44ee` |
-| 운영 활성화 | 원문 조회 후 실제 재시작과 같은 ID 재개, HTTP 1회 유지 관찰. 공급자 한도/출력 오류로 최종 초안 완료 조건 미통과. LangGraph 복귀. .NET 단일 초안과 최종 재활성화는 미완료 |
+| CI와 코드 배포 | [PR #54](https://github.com/hyunolike/lexwatch/pull/54) 이후 [출력 보완 #57](https://github.com/hyunolike/lexwatch/pull/57) 병합. [main 검사와 웹/API/AI 코드 배포](https://github.com/hyunolike/lexwatch/actions/runs/48203571828) 모두 성공, 기능 SHA `b781d9e` |
+| 운영 활성화 | 실제 새 프로세스가 원문 HTTP1을 유지해 초안 완료, 완료 응답 동일. .NET 자동 재시도2회째 성공과 단일 초안1건, 크리틱3단계 성공. 실제 LangGraph 복귀 후 Deep Agents 재활성화와 예산 보존 완료 |
 
 계약 평가 v3는 원문 문자 일치만 지원 판정하는 고정 공급자를 사용한다. 예상 정답은 평가 단계에만 쓰고 공급자 입력으로 넣지 않는다. v2와 검증 공급자 조건이 다르므로 v2 대비 정확도 향상을 주장하지 않는다. 실제 모델 법률 정확도, 다중 인스턴스 부하와 장기 유휴 성능은 측정하지 않았다.
 
@@ -33,7 +33,7 @@ AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .v
 
 부모에만 예산이 적용되는 스키마 기반 `JSON` 후보 제출 도구를 등록했다. SDK는 조사 루프만 종료하고 기존 원문 검증과 보완으로 진행한다. 일반 JSON 본문 응답도 유지한다. [설계 보완](design.md#운영-출력-호환성-보완-2026-12-09), [독립 검토](reviews/2026-12-09-output-submission-review.md).
 
-기존 40개 계약 사례는 제출 보완 후에도 40/40이며 [별도 결과](../../../eval/results/deepagents_contract_v3_submission_2026-12-09.json)로 보존했다. 실제 Groq 격리 분석과 완료 응답 재사용이 통과했다. 모델6/물리요청9/도구4/HTTP1, 50.63초였다. 운영 활성화와 실제 재시작 검증은 이 보완 코드를 병합·배포한 뒤 진행한다.
+기존 40개 계약 사례는 제출 보완 후에도 40/40이며 [별도 결과](../../../eval/results/deepagents_contract_v3_submission_2026-12-09.json)로 보존했다. 실제 Groq 격리 분석과 완료 응답 재사용이 통과했다. 모델6/물리요청9/도구4/HTTP1, 50.63초였다. [PR #57](https://github.com/hyunolike/lexwatch/pull/57) 병합·배포 후 실제 운영 재시작과 .NET 단일 초안, 복귀 및 재활성화까지 통과했다. [최종 결과](reviews/2026-12-09-production-activation-v2.md).
 
 출력 보완 최종 Python 회귀 결과는 실제 PostgreSQL에서 315개 통과, 생략 0개다.
 
