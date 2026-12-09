@@ -106,3 +106,5 @@ README에 이전 `langgraph`와 현재 `deepagents`의 직접 비교 그림, 부
 LangGraph가 Deep Agents의 복구 기반으로 남는 관계, 선택적 계획·한 단계 위임, 가상 원문과 메모, 공통 검증과 .NET 저장 및 사람 승인을 표시한다. 하나의 DB 안에서 업무 데이터와 분석 상태를 구분하고 기존 Groq 선택을 설명한다. 법률 정확도나 속도 개선은 주장하지 않는다. 직전 README 전문과 그림은 이력으로 보존한다.
 
 검증은 구현과 문구의 일치, 새 그림의 글자와 연결, SVG 렌더링, README의 이미지 로딩과 상대 링크, 기존 파일 보존으로 제한한다. 동작과 API 변경은 없다. [그림과 확인 근거](../../diagrams/production-deep-agents-illustrations.md)
+
+후속 구조도는 Python 루프→LangGraph→Deep Agents의 내부 실행 형태를 세 단계로 펼친다. 부모의 직접 조회와 선택적 한 단계 위임, 자식이 확보한 원문의 반환, 부모 후보에 대한 공통 검증을 표시한다. .NET 저장과 사람 승인은 외부 업무 경계로 둔다. README에는 상태 저장에서 조사 역할 분리로 이어진 변화와 자료 교환 순서를 추가하고 직전 2열 비교도와 전문을 보존한다. [새 구조도와 근거](../../diagrams/agent-evolution-structure.md)

@@ -8,7 +8,7 @@
 
 법령이 바뀌면 관련 실무그룹을 찾고 변경 조문과 자료를 대조해야 합니다. LexWatch는 자료 수집부터 관련성 분류, 근거 조회, 초안 작성과 자동 검사까지 연결했습니다. 변호사는 문장과 원문을 나란히 확인하고 승인하거나 반려합니다.
 
-[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md)
+[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md)
 
 ## 현재 상태
 
@@ -86,11 +86,28 @@
 
 ## 에이전트의 변화
 
-### LangGraph에서 Deep Agents로
+![Python 루프, LangGraph, Deep Agents의 내부 구조를 세 단계로 비교한다. 단일 도구 루프에서 노드별 상태 저장과 재개를 추가하고, 현재는 LangGraph 위에 부모와 원문 조사 담당을 배치한다. 조사 결과는 부모로 돌아오며 공통 검증 뒤 .NET 저장과 사람 승인을 거친다.](docs/images/agent-evolution-structure-2026-12-09.png)
 
-![이전 LangGraph와 현재 Deep Agents를 나란히 비교한다. 이전의 도구 선택과 원문 조회 루프에 선택적 조사 계획, 원문 조사 위임과 가상 메모를 추가했다. LangGraph 복구 기반과 공통 검증, .NET 저장 및 사람 승인은 유지한다.](docs/images/langgraph-vs-deep-agents-production-2026-12-09.png)
+### Python 루프에서 조사 역할 분리까지
 
-**이전에는 한 에이전트가 도구를 골라 원문을 읽었습니다. 현재는 필요한 조사 계획을 세우고 원문 확보를 조사 에이전트에 맡길 수 있습니다.** Deep Agents는 LangGraph 위에서 실행하며, 기존 복구 기능도 함께 사용합니다. 짧은 분석에서는 계획과 위임을 생략할 수 있습니다.
+처음에는 **하나의 Python 에이전트가 도구 선택과 원문 조회, 초안 작성을 반복**했습니다. 서버가 중단되면 .NET이 해당 분석 단계를 다시 시도했습니다.
+
+LangGraph를 도입하면서 판단과 도구 실행, 검증과 보완을 그래프 노드로 나누고 완료한 상태를 DB에 저장했습니다. 조사 주체는 여전히 하나지만, 같은 분석을 다시 요청하면 **저장된 완료 지점 다음부터 이어갈 수 있게 됐습니다.**
+
+현재 Deep Agents는 이 LangGraph 기반 위에서 실행합니다. 부모 에이전트가 조사 방향과 후보 작성을 맡고, 필요한 원문 확보를 `source-researcher`에 맡길 수 있습니다. **복구 기능을 유지하면서 조사 역할을 나눈 구조**이며, 부모가 직접 조회하는 경로도 남아 있습니다. [구조도 편집 원본](docs/diagrams/agent-evolution-structure.mmd) · [확대 SVG](docs/diagrams/agent-evolution-structure.svg)
+
+### 현재 에이전트가 자료를 주고받는 방식
+
+1. **부모가 조사할 내용을 정합니다.** .NET이 보낸 고정 입력과 이미 확보한 근거를 바탕으로 필요한 경우 계획을 세웁니다. 분석별 가상 메모는 부모만 수정할 수 있습니다.
+2. **조사 담당은 원문을 확보해 부모에게 돌려줍니다.** `source-researcher`는 허용된 읽기 전용 도구를 사용하며 다른 에이전트로 재위임하지 않습니다. 실제 확보한 근거와 호출 기록을 반환하고, 근거 ID와 원문 버전을 확인해 상태에 합칩니다. 조사 요약이나 메모는 인용 근거로 사용하지 않습니다.
+3. **부모의 후보를 별도로 검증합니다.** 부모가 작성한 최종 후보는 공통 원문·인용 검증과 필요한 경우 한 번의 보완을 거칩니다. 조사 담당이 직접 최종 초안을 저장하거나 승인하지 않습니다.
+4. **업무 처리는 .NET과 사람이 이어갑니다.** .NET이 검증 결과와 근거를 확인해 초안을 저장하고 후속 크리틱 검사를 진행합니다. 변호사는 초안과 원문을 대조해 수정하거나 승인 또는 반려합니다.
+
+부모와 자식은 같은 분석의 모델·도구·원문 호출 예산을 공유합니다. 각자의 완료 상태는 체크포인트로 저장하므로, 저장을 마친 원문 도구 결과를 재개 때 다시 사용할 수 있습니다. 외부 호출 직후 저장 전에 종료되면 해당 호출은 반복될 수 있습니다.
+
+### LangGraph와 Deep Agents 비교
+
+**계획과 위임은 선택입니다.** 짧은 분석에서는 부모가 직접 처리하며, 위임을 쓰는 경우에도 같은 호출 예산과 원문 검증을 적용합니다.
 
 | 비교 항목 | 이전 운영: LangGraph | 현재 운영: Deep Agents |
 |---|---|---|
@@ -109,7 +126,7 @@
 
 LangChain은 모델과 도구를 연결하는 구성요소를, LangGraph는 상태를 가진 실행 흐름과 재개를, Deep Agents는 그 위에서 계획과 하위 에이전트, 자료 정리를 제공합니다. Deep Agents는 별도 AI 모델이 아니며 기존 Groq 모델에 연결했습니다.
 
-Python 루프에서 LangGraph까지의 초기 변화와 당시 수치는 [개발 이력](docs/history/README.md)에 보존했습니다. [직전 세 단계 비교 그림](docs/images/evolution-deep-agents-active-2026-12-09.png) · [새 비교도 편집 원본](docs/diagrams/langgraph-vs-deep-agents-production.mmd) · [확대 SVG](docs/diagrams/langgraph-vs-deep-agents-production.svg) · [Deep Agents 설계](docs/features/deep-agents/design.md)
+Python 루프에서 LangGraph까지의 초기 변화와 당시 수치는 [개발 이력](docs/history/README.md)에 보존했습니다. [직전 2열 비교 그림](docs/images/langgraph-vs-deep-agents-production-2026-12-09.png) · [이전 세 단계 개요](docs/images/evolution-deep-agents-active-2026-12-09.png) · [2열 비교도 편집 원본](docs/diagrams/langgraph-vs-deep-agents-production.mmd) · [확대 SVG](docs/diagrams/langgraph-vs-deep-agents-production.svg) · [Deep Agents 설계](docs/features/deep-agents/design.md)
 
 ## 분석 실행과 복구
 
@@ -188,7 +205,7 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 
 | 내용 | 링크 |
 |---|---|
-| 이번 수정 전 전체 내용 | [운영 비교 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
+| 이번 수정 전 전체 내용 | [에이전트 구조 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md), [운영 비교 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
 | 변경과 배포의 시간순 기록 | [개발 및 배포 이력](docs/history/README.md), [README Git 이력](https://github.com/hyunolike/lexwatch/commits/main/README.md) |
 | 더 이전 README | [독자 구성 개편 전](docs/history/README-before-audience-refresh-2026-12-09.md), [초기 보관본](docs/history/README-before-refresh-2026-12-08.md) |
 | Deep Agents 구현 | [명세](docs/features/deep-agents/spec.md), [설계](docs/features/deep-agents/design.md), [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md) |
@@ -196,10 +213,10 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 | 국내외 참고 자료 | [에이전트 고도화 조사](docs/features/agent-reliability/research.md), [Deep Agents SDK 확인](docs/features/deep-agents/research.md) |
 | 검색과 데이터 보호 | [하이브리드 검색](docs/features/hybrid-rag/spec.md), [AI 거버넌스](docs/features/ai-governance/spec.md) |
 | 운영 절차 | [배포와 예약 작업, 복귀 런북](docs/deploy.md) |
-| 그림과 편집 자료 | [새 그림과 Mermaid 원본](docs/diagrams/README.md), [새 비교도와 구조도 제작 기록](docs/diagrams/production-deep-agents-illustrations.md) |
+| 그림과 편집 자료 | [새 그림과 Mermaid 원본](docs/diagrams/README.md), [새 에이전트 구조도 제작 기록](docs/diagrams/agent-evolution-structure.md), [시스템 구조도 제작 기록](docs/diagrams/production-deep-agents-illustrations.md) |
 
 코드는 `backend/`, `ai/`, `web/`로 나뉩니다. `eval/`에는 평가 사례와 결과, `fixtures/`에는 재현 데이터, `docs/`에는 명세와 검증 기록을 보관합니다.
 
-비교도와 현재 시스템 구조도를 내장 이미지 생성 도구로 새로 제작했습니다. 기존 배너와 업무·복구 흐름도는 유지하며 같은 부엉이와 기술 표시를 사용했습니다. 실제 화면 기록은 생성 이미지와 구분했습니다. 이전 그림은 [이력](docs/history/README.md)에 그대로 남겼습니다.
+에이전트 구조 변화와 현재 시스템 구조도를 내장 이미지 생성 도구로 새로 제작했습니다. 기존 배너와 업무·복구 흐름도는 유지하며 같은 부엉이와 기술 표시를 사용했습니다. 실제 화면 기록은 생성 이미지와 구분했습니다. 이전 그림은 [이력](docs/history/README.md)에 그대로 남겼습니다.
 
 만든 사람: [hyunolike](https://github.com/hyunolike)

@@ -1,0 +1,37 @@
+flowchart TB
+  accTitle: Python 루프에서 LangGraph와 Deep Agents까지 에이전트 내부 구조의 변화
+  accDescr: Python 루프는 분석 단계 전체를 재시도했다. LangGraph는 단일 에이전트 판단과 도구, 검증을 노드로 연결하고 완료 상태를 저장했다. Deep Agents는 LangGraph 위에서 부모가 필요에 따라 계획과 원문 조사 위임을 수행한다. 자식의 근거는 부모로 돌아오며 최종 후보를 공통 검증한 뒤 .NET이 저장하고 사람이 승인한다.
+  subgraph versions["에이전트 구조의 세 단계"]
+    direction LR
+    subgraph legacy["1. Python 루프 · 이전 구조"]
+      direction TB
+      ldecide["한 에이전트 · 도구 선택"] --> ltool["원문 조회"] --> ldecide
+      ldecide --> ldraft["초안 작성 · 원문과 인용 확인"]
+      lretry["중단 시 분석 단계 재시도"] -.- ldecide
+    end
+    subgraph durable["2. LangGraph · 복구 기반 추가"]
+      direction TB
+      gdecide["단일 에이전트 판단"] --> gtool["원문 도구"] --> gdecide
+      gdecide --> gverify["후보 · 공통 검증 · 필요 시 보완"]
+      gstate[("체크포인트 · 완료 지점 재개")] -.- gdecide
+    end
+    subgraph deep["3. Deep Agents · 현재 운영"]
+      direction TB
+      parent["부모 · 필요 시 계획 · 가상 메모 · 후보 작성"] -->|선택적 한 단계 위임| child["source-researcher · 읽기 전용 원문 조사"]
+      child -->|실제 근거와 호출 기록 반환| parent
+      parent -->|직접 조회 가능| direct["읽기 전용 원문 도구"]
+      direct -->|확보 근거 반환| parent
+      parent --> candidate["최종 후보 정규화"] --> verify["공통 검증 · 필요 시 보완 1회"]
+      checkpoints[("LangGraph · 부모와 자식 완료 상태 저장 및 재개")] -.- parent
+    end
+  end
+  legacy -->|완료 상태 저장 추가| durable
+  durable -->|조사 역할 분리 추가| deep
+  ldraft --> save[".NET 최종 초안 저장 · 후속 크리틱 검사 · 사람 검토 및 승인"]
+  gverify --> save
+  verify --> save
+  guard["계획과 위임은 선택 · 자식 재위임 및 업무 저장·승인 도구 없음"] -.- deep
+  budget["LangGraph와 Deep Agents: 같은 분석 ID와 누적 호출 예산 유지"] -.- durable
+  budget -.- deep
+  classDef current fill:#e0f3e9,stroke:#438463,color:#244e38
+  class parent,child,direct,candidate,verify current

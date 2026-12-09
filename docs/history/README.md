@@ -4,6 +4,8 @@
 
 ## 이전 README
 
+- [2026-12-09 에이전트 구조 개편 전 보관본](README-before-agent-structure-2026-12-09.md): `32a72b5` 기준 전체 README와 직전 2열 비교 그림을 보존했다. 세 단계 내부 구조도와 부모·조사 담당의 자료 흐름을 설명하기 전 기록이며 상대 링크만 조정했다.
+
 - [2026-12-09 운영 비교 개편 전 보관본](README-before-production-comparison-2026-12-09.md): `7534500` 기준 전체 README와 Deep Agents 활성화 직후 그림을 보존했다. LangGraph와의 직접 비교 및 현재 시스템 구조도를 새로 추가하기 전 기록이며 상대 링크만 조정했다.
 
 - [2026-12-09 Deep Agents 활성화 반영 전 보관본](README-before-deep-agents-activation-2026-12-09.md): `b781d9e` 기준 README 전문과 보류 당시 그림을 보존했다. 당시 설명과 수치를 유지하고 상대 링크만 조정했다.
@@ -30,6 +32,8 @@
 | 2026-12-09 | Native 후보 제출 호환성 보완 후 Deep Agents 운영 전환, 실제 재시작과 .NET 단일 초안, 복귀·재활성화 검증 | [#57](https://github.com/hyunolike/lexwatch/pull/57), [최종 운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation-v2.md) |
 
 ## Deep Agents 추가와 문서 개편
+
+이후 [에이전트 내부 구조의 세 단계 변화](../images/agent-evolution-structure-2026-12-09.png)를 새로 그렸다. Python 루프, LangGraph의 상태 저장, Deep Agents의 부모와 조사 담당을 비교하며 [편집 원본과 제작 근거](../diagrams/agent-evolution-structure.md)를 함께 보존한다.
 
 [PR #54](https://github.com/hyunolike/lexwatch/pull/54)에서 실제 Deep Agents 하네스, 계획과 한 단계 원문 조사 위임, 공개 상태 codec과 공유 예산을 구현했다. [PR #55](https://github.com/hyunolike/lexwatch/pull/55)에는 실제 운영 검증과 LangGraph 복귀, 수집 예약 복원 결과를 기록했다. 코드 배포와 Deep Agents 운영 활성화는 구분한다. [검증 결과와 남은 조건](../features/deep-agents/reviews/2026-12-09-production-activation.md)
 

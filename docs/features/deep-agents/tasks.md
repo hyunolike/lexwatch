@@ -50,3 +50,14 @@ AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .v
 - [x] README 브라우저 렌더링에서 이미지 7개 로딩과 가로 넘침 없음 확인. 새 두 그림과 표 배치 확인
 
 [새 그림과 구현 근거](../../diagrams/production-deep-agents-illustrations.md), [이번 개편 전 README](../../history/README-before-production-comparison-2026-12-09.md). 문서와 그림만 변경했으며 기능 및 운영 설정 변경은 없다.
+
+## 에이전트 내부 구조 변화 설명
+
+- [x] Python 루프→LangGraph→Deep Agents의 내부 실행 구조를 새 3D 그림으로 제작
+- [x] 부모의 직접 조회와 선택적 위임, 자식의 실제 근거 반환과 부모 후보 검증 표시
+- [x] README에 세 단계 변화와 자료를 주고받는 순서, 공유 예산과 .NET 저장 및 사람 승인 설명 추가
+- [x] 직전 README 전문과 2열 비교 그림 보존. 기존 그림과 보관 문서 등 67개 자산의 Git blob 일치 확인
+- [x] 새 Mermaid/SVG 렌더링과 PNG 형식, 상대 링크와 앵커 검사 통과
+- [x] README 렌더링에서 이미지 7개 로딩과 가로 넘침 없음 확인. 새 그림과 설명 배치 확인
+
+[새 구조도와 생성 프롬프트](../../diagrams/agent-evolution-structure.md), [개편 전 README](../../history/README-before-agent-structure-2026-12-09.md). 코드와 운영 설정 변경은 없다.
