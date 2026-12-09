@@ -33,6 +33,10 @@
 | 2026-12-09 | Deep Agents 하네스 구현과 코드 배포. 실제 활성화 검증 실패 후 LangGraph 복귀, 예약 복원 | [#54](https://github.com/hyunolike/lexwatch/pull/54), [#55](https://github.com/hyunolike/lexwatch/pull/55), [운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation.md) |
 | 2026-12-09 | Native 후보 제출 호환성 보완 후 Deep Agents 운영 전환, 실제 재시작과 .NET 단일 초안, 복귀·재활성화 검증 | [#57](https://github.com/hyunolike/lexwatch/pull/57), [최종 운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation-v2.md) |
 
+## 업무지원 샘플 접수 추가
+
+[PR #61](https://github.com/hyunolike/lexwatch/pull/61)은 고정 가상 메일 9개로 접수, 관계 검사와 파트너 심사, 배정 후 내부 알림과 접수 완료를 연결한다. 기존 사건의 상대방 서류와 반대편 신규 수임을 구분한다. [검증 기록](../features/client-intake/reviews/2026-12-09-validation.md)과 [독립 검토 수정](../features/client-intake/reviews/2026-12-09-final-review.md)을 보존한다. 실제 메일함과 외부 발송은 이번 범위에 없다.
+
 ## Deep Agents 추가와 문서 개편
 
 이후 [에이전트 내부 구조의 세 단계 변화](../images/agent-evolution-structure-2026-12-09.png)를 새로 그렸다. Python 루프, LangGraph의 상태 저장, Deep Agents의 부모와 조사 담당을 비교하며 [편집 원본과 제작 근거](../diagrams/agent-evolution-structure.md)를 함께 보존한다.

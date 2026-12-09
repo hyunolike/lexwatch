@@ -32,8 +32,8 @@ Vitest 374개와 CSS 검사 13개가 통과했다. `next typegen`, `tsc --noEmit
 
 독립 최종 검토의 주요 문제 5건과 배정 전 Owner 표시 문제를 한 번의 수정 작업으로 해결했다. [검토 및 수정 기록](2026-12-09-final-review.md)
 
-Python 315개를 실제 PostgreSQL로 통과했고 생략은 없다. 처음 병렬 빌드 중 기존 250ms 시간 예산 검사 한 건이 실패했으나 단독 재현과 전체 재실행 315개가 통과했다. AI 런타임 코드는 바꾸지 않았다. AI API 계약 재생성은 diff가 없고, API Docker 빌드도 통과했다. 최초 브랜치 CI 48237527127의 backend/ai/openapi-drift/web/docker 5개가 모두 통과했다. 최종 수정 커밋도 같은 검사를 거친 뒤 병합한다.
+Python 315개를 실제 PostgreSQL로 통과했고 생략은 없다. 처음 병렬 빌드 중 기존 250ms 시간 예산 검사 한 건이 실패했으나 단독 재현과 전체 재실행 315개가 통과했다. AI 런타임 코드는 바꾸지 않았다. AI API 계약 재생성은 diff가 없고, API Docker 빌드도 통과했다. 최초 브랜치 CI 48237527127의 backend/ai/openapi-drift/web/docker 5개가 모두 통과했다. 최종 기능 수정 `1d4444e`의 [CI 48238911051](https://github.com/hyunolike/lexwatch/actions/runs/48238911051)도 같은 5개 검사를 모두 통과했다.
 
 최종 웹 빌드에서 같은 쿠키를 공유한 두 탭을 열었다. 첫 탭은 변호사로 두고 둘째 탭에서 파트너로 바꾼 뒤 첫 탭을 새로 조회해도 변호사 목록만 남고 보류 접수가 나타나지 않았다. 파트너는 실제 누리캐피탈, consult-1 기록과 일치 방식을 확인한 뒤 진행을 기록했고, 변호사 응답에는 해당 내부 이력과 scenarioId가 없었다.
 
-운영 배포 완료 여부는 PR의 main CI와 공개 health 커밋으로 확인한다.
+운영 배포 완료 여부는 [PR #61](https://github.com/hyunolike/lexwatch/pull/61)의 병합 기록, [main CI](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)와 공개 health 커밋으로 확인한다.
