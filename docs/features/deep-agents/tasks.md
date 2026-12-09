@@ -28,3 +28,11 @@ cd ai
 AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .venv/bin/python -m pytest -q
 AGENT_TEST_DSN=postgresql://postgres:test@127.0.0.1:55440/lexwatch_agent_test .venv/bin/python ../scripts/eval_agent.py --agent-runtime deepagents --output ../eval/results/deepagents_contract_v3_2026-12-09.json
 ```
+
+## 운영 출력 호환성 보완
+
+부모에만 예산이 적용되는 스키마 기반 `JSON` 후보 제출 도구를 등록했다. SDK는 조사 루프만 종료하고 기존 원문 검증과 보완으로 진행한다. 일반 JSON 본문 응답도 유지한다. [설계 보완](design.md#운영-출력-호환성-보완-2026-12-09), [독립 검토](reviews/2026-12-09-output-submission-review.md).
+
+기존 40개 계약 사례는 제출 보완 후에도 40/40이며 [별도 결과](../../../eval/results/deepagents_contract_v3_submission_2026-12-09.json)로 보존했다. 실제 Groq 격리 분석과 완료 응답 재사용이 통과했다. 모델6/물리요청9/도구4/HTTP1, 50.63초였다. 운영 활성화와 실제 재시작 검증은 이 보완 코드를 병합·배포한 뒤 진행한다.
+
+출력 보완 최종 Python 회귀 결과는 실제 PostgreSQL에서 315개 통과, 생략 0개다.

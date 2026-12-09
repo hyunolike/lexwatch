@@ -87,8 +87,8 @@ Task 4 rollout status: PR/merge/deploy completed, but live-provider quota and fi
 
 Regression: Groq rejects an undeclared `JSON` call after delegated research. Register a schema-backed, parent-only return_direct output tool and normalize its public candidate into the unchanged common verifier. Existing plain JSON output remains supported. Do not parse/replay provider error payloads or change provider/model/billing/budgets.
 
-- [ ] RED real harness tests for declared native JSON submission, no extra finalization model turn, common invalid-citation handling and charged tool budget.
-- [ ] Implement parent-only submitted candidate state and validated return_direct tool. Verify native and plain paths plus actual PostgreSQL recovery/replay.
-- [ ] Replay recorded public parent messages with real Groq; verify registered tool output and common source checks, then run full Python suite and same 40-case contract evaluation.
-- [ ] Independent focused review of return_direct boundary, native schema, persisted public state and budget handling.
+- [x] RED real harness tests for declared native JSON submission, no extra finalization model turn, common invalid-citation handling and charged tool budget.
+- [x] Implement parent-only submitted candidate state and validated return_direct tool. Verify native and plain paths plus actual PostgreSQL recovery/replay.
+- [x] Replay recorded public parent messages with real Groq; verify registered tool output and common source checks, then run full Python suite and same 40-case contract evaluation.
+- [x] Independent focused review of return_direct boundary, native schema, persisted public state and budget handling.
 - [ ] PR/CI/merge/deploy; drain and activate deepagents, verify actual restart/replay and .NET single-draft persistence, rollback/reactivation while preserving schedules. Record actual outcomes; retain langgraph if gates fail.

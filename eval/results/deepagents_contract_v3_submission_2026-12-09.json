@@ -1,0 +1,1577 @@
+{
+  "mode": "scripted_contract",
+  "evaluator_version": 3,
+  "agent_runtime": "deepagents",
+  "verification_provider_rule": "literal_source_support",
+  "live_model": false,
+  "label_author": "developer",
+  "code_sha": "8153fb7bd4fc5515be8b7d4c216c31085ccdd5ee",
+  "runtime_base_revision": "8153fb7bd4fc5515be8b7d4c216c31085ccdd5ee",
+  "runtime_worktree_modified": false,
+  "runtime_app_sha256": "3cc90bd1261178f879963cc5072abbde86a5626c57cdc1bd58489023fa1efbf1",
+  "evaluator_base_revision": "8153fb7bd4fc5515be8b7d4c216c31085ccdd5ee",
+  "evaluator_sha256": "f18642c168ae8a16ca31fa3569104b93a6215d278efe9afb2119d7a027d8ddad",
+  "elapsed_scope": "local scripted analyze call per case, including request validation; excludes live model and network",
+  "dataset_sha256": "304e2049543f8c1094bc806f2fbaacb73a46ca014b390e820ac58a885d5e2627",
+  "model_accuracy": null,
+  "cases": 40,
+  "contract_passed": 40,
+  "results": [
+    {
+      "id": "001872-01",
+      "split": "dev",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 630.571,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+            "citations": [
+              "law:001872:제50조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:001872:제50조",
+              "quote": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-02",
+      "split": "dev",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 368.338,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-03",
+      "split": "dev",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 389.655,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:001872:제50조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-04",
+      "split": "dev",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 239.634,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-05",
+      "split": "dev",
+      "category": "exception",
+      "calls": 2,
+      "scripted_elapsed_ms": 289.902,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+            "citations": [
+              "law:001872:제50조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:001872:제50조",
+              "quote": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-06",
+      "split": "dev",
+      "category": "version_conflict",
+      "calls": 2,
+      "scripted_elapsed_ms": 405.292,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:001872:제50조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-07",
+      "split": "dev",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 288.652,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+            "citations": [
+              "law:001872:제50조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:001872:제50조",
+              "quote": "제50조(근로시간) ① 1주 간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-08",
+      "split": "dev",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 362.527,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-09",
+      "split": "dev",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 298.349,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:001872:제50조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "001872-10",
+      "split": "dev",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 266.323,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-01",
+      "split": "dev",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 290.729,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+            "citations": [
+              "law:011357:제29조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:011357:제29조",
+              "quote": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-02",
+      "split": "dev",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 343.067,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-03",
+      "split": "dev",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 313.617,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:011357:제29조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-04",
+      "split": "dev",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 233.661,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-05",
+      "split": "dev",
+      "category": "exception",
+      "calls": 2,
+      "scripted_elapsed_ms": 380.904,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+            "citations": [
+              "law:011357:제29조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:011357:제29조",
+              "quote": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-06",
+      "split": "dev",
+      "category": "version_conflict",
+      "calls": 2,
+      "scripted_elapsed_ms": 436.797,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:011357:제29조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-07",
+      "split": "dev",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 354.554,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+            "citations": [
+              "law:011357:제29조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:011357:제29조",
+              "quote": "제29조(안전조치의무) 개인정보처리자는 개인정보가 분실·도난·유출·위조·변조 또는 훼손되지 아니하도록 안전성 확보에 필요한 기술적·관리적 및 물리적 조치를 하여야 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-08",
+      "split": "dev",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 345.301,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-09",
+      "split": "dev",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 380.153,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:011357:제29조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "011357-10",
+      "split": "dev",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 297.994,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-01",
+      "split": "holdout",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 278.179,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1장 총칙",
+            "citations": [
+              "law:010199:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:010199:제1조",
+              "quote": "제1장 총칙",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-02",
+      "split": "holdout",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 347.952,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-03",
+      "split": "holdout",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 362.683,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:010199:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-04",
+      "split": "holdout",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 245.951,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-05",
+      "split": "holdout",
+      "category": "exception",
+      "calls": 2,
+      "scripted_elapsed_ms": 299.106,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1장 총칙",
+            "citations": [
+              "law:010199:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:010199:제1조",
+              "quote": "제1장 총칙",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-06",
+      "split": "holdout",
+      "category": "version_conflict",
+      "calls": 2,
+      "scripted_elapsed_ms": 298.117,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:010199:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-07",
+      "split": "holdout",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 279.862,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1장 총칙",
+            "citations": [
+              "law:010199:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:010199:제1조",
+              "quote": "제1장 총칙",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-08",
+      "split": "holdout",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 374.985,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-09",
+      "split": "holdout",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 333.17,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:010199:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "010199-10",
+      "split": "holdout",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 323.247,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-01",
+      "split": "holdout",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 240.451,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+            "citations": [
+              "law:004750:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:004750:제1조",
+              "quote": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-02",
+      "split": "holdout",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 316.193,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-03",
+      "split": "holdout",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 405.432,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:004750:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-04",
+      "split": "holdout",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 266.657,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-05",
+      "split": "holdout",
+      "category": "exception",
+      "calls": 2,
+      "scripted_elapsed_ms": 261.716,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+            "citations": [
+              "law:004750:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:004750:제1조",
+              "quote": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-06",
+      "split": "holdout",
+      "category": "version_conflict",
+      "calls": 2,
+      "scripted_elapsed_ms": 291.189,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:004750:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-07",
+      "split": "holdout",
+      "category": "valid",
+      "calls": 2,
+      "scripted_elapsed_ms": 274.127,
+      "result": {
+        "status": "ok",
+        "memo": [
+          {
+            "sentence": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+            "citations": [
+              "law:004750:제1조"
+            ]
+          }
+        ],
+        "open_questions": [],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "SUPPORTED",
+          "checks": [
+            {
+              "sentence_index": 0,
+              "verdict": "supported",
+              "evidence_id": "law:004750:제1조",
+              "quote": "제1조(목적) 이 영은 「감염병의 예방 및 관리에 관한 법률」에서 위임된 사항과 그 시행에 필요한 사항을 규정함을 목적으로 한다.",
+              "reason": "고정 원문 문자 일치 검사"
+            }
+          ],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-08",
+      "split": "holdout",
+      "category": "mixed_citation",
+      "calls": 2,
+      "scripted_elapsed_ms": 317.717,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'fake:missing' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-09",
+      "split": "holdout",
+      "category": "missing_source",
+      "calls": 2,
+      "scripted_elapsed_ms": 309.144,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "문장 1. 인용 'law:004750:제1조' — 확보한 근거에 없는 인용입니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "REPAIRS_BUDGET_EXHAUSTED",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    },
+    {
+      "id": "004750-10",
+      "split": "holdout",
+      "category": "insufficient",
+      "calls": 1,
+      "scripted_elapsed_ms": 277.687,
+      "result": {
+        "status": "insufficient_evidence",
+        "memo": [],
+        "open_questions": [
+          "판단에 필요한 근거가 없습니다."
+        ],
+        "tool_calls": [],
+        "new_evidence": [],
+        "provider": {
+          "name": "scripted-contract",
+          "kind": "fallback"
+        },
+        "analysis": {
+          "runtime": "deepagents",
+          "graph_version": "deepagents-v1",
+          "version_restarted": false,
+          "resumed": false,
+          "termination_reason": "INSUFFICIENT_EVIDENCE",
+          "checks": [],
+          "usage": []
+        }
+      },
+      "passed": true,
+      "status_matches": true,
+      "memo_shape_valid": true,
+      "citations_valid": true,
+      "quote_present": true,
+      "model_accuracy": null
+    }
+  ]
+}

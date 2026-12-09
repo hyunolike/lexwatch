@@ -157,3 +157,10 @@ async def test_native_submission_checkpoint_replays_without_new_calls(store,monk
     async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
         counts=await owner.snapshot()
         assert (counts['models'],counts['tools'])==(2,1)
+
+
+async def test_malformed_native_submission_is_safe_terminal_hold(store,monkeypatch):
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents')
+    result=await analyze(identified(),Scripted(tc('JSON',memo=['not-a-sentence'],open_questions=[])))
+    assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='INVALID_MODEL_OUTPUT'
+    assert not result.memo
