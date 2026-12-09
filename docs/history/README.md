@@ -4,6 +4,8 @@
 
 ## 이전 README
 
+- [2026-12-09 업무지원 추가 전 보관본](README-before-client-intake-2026-12-09.md): `c6e95ca` 기준 README 전문을 보존했다. Deep Agents 운영과 구조 그림은 유지하고 상대 링크만 보관 위치에 맞췄다.
+
 - [2026-12-09 에이전트 구조 개편 전 보관본](README-before-agent-structure-2026-12-09.md): `32a72b5` 기준 전체 README와 직전 2열 비교 그림을 보존했다. 세 단계 내부 구조도와 부모·조사 담당의 자료 흐름을 설명하기 전 기록이며 상대 링크만 조정했다.
 
 - [2026-12-09 운영 비교 개편 전 보관본](README-before-production-comparison-2026-12-09.md): `7534500` 기준 전체 README와 Deep Agents 활성화 직후 그림을 보존했다. LangGraph와의 직접 비교 및 현재 시스템 구조도를 새로 추가하기 전 기록이며 상대 링크만 조정했다.
@@ -30,6 +32,10 @@
 | 2026-12-08 | 세션 풀러의 스키마와 잠금 PID 보완, 운영 LangGraph 활성화와 실제 재시작·legacy 복귀 검증 | [#48](https://github.com/hyunolike/lexwatch/pull/48), [운영 전환 기록](../features/agent-reliability/reviews/2026-12-08-production-activation.md) |
 | 2026-12-09 | Deep Agents 하네스 구현과 코드 배포. 실제 활성화 검증 실패 후 LangGraph 복귀, 예약 복원 | [#54](https://github.com/hyunolike/lexwatch/pull/54), [#55](https://github.com/hyunolike/lexwatch/pull/55), [운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation.md) |
 | 2026-12-09 | Native 후보 제출 호환성 보완 후 Deep Agents 운영 전환, 실제 재시작과 .NET 단일 초안, 복귀·재활성화 검증 | [#57](https://github.com/hyunolike/lexwatch/pull/57), [최종 운영 검증](../features/deep-agents/reviews/2026-12-09-production-activation-v2.md) |
+
+## 업무지원 샘플 접수 추가
+
+[PR #61](https://github.com/hyunolike/lexwatch/pull/61)은 고정 가상 메일 9개로 접수, 관계 검사와 파트너 심사, 배정 후 내부 알림과 접수 완료를 연결한다. 기존 사건의 상대방 서류와 반대편 신규 수임을 구분한다. [검증 기록](../features/client-intake/reviews/2026-12-09-validation.md)과 [독립 검토 수정](../features/client-intake/reviews/2026-12-09-final-review.md)을 보존한다. 실제 메일함과 외부 발송은 이번 범위에 없다.
 
 ## Deep Agents 추가와 문서 개편
 

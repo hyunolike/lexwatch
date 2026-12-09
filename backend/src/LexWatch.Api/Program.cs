@@ -37,6 +37,7 @@ builder.Services.AddAssemblyApi();
 builder.Services.AddScoped<BillRadarService>();
 builder.Services.AddAiGateway();
 builder.Services.AddScoped<DemoSeeder>();
+builder.Services.AddScoped<LexWatch.Api.Intake.IntakeService>();
 builder.Services.AddScoped<IStepHandler, FetchArticlesStep>();
 builder.Services.AddScoped<IStepHandler, ClassifyStep>();
 builder.Services.AddScoped<IStepHandler, IndexArticlesStep>();
@@ -80,6 +81,7 @@ app.MapRunEndpoints();
 app.MapGovernanceEndpoints();
 app.MapRadarEndpoints();
 app.MapOpsEndpoints();
+LexWatch.Api.Intake.IntakeEndpoints.MapIntakeEndpoints(app);
 app.Run();
 
 public partial class Program;

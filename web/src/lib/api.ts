@@ -150,9 +150,9 @@ export function setRole(role: Role) {
   document.cookie = `lw_role=${role}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<ApiResult<T>> {
+export async function apiFetch<T>(path: string, init: RequestInit = {}, role: Role = getRole()): Promise<ApiResult<T>> {
   const headers = new Headers(init.headers);
-  headers.set("X-Demo-Role", getRole());
+  headers.set("X-Demo-Role", role);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   let res: Response;
   try {

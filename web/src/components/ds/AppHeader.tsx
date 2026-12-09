@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/runs", label: "실행 이력" },
   { href: "/inbox", label: "알림함" },
   { href: "/radar", label: "법안 레이더" },
+  { href: "/intake", label: "업무지원" },
 ];
 /** 관리자에게만 보이는 메뉴(ai-governance GV-06). */
 const ADMIN_LINKS = [

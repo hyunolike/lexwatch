@@ -1,5 +1,11 @@
 # 배포 런북 (Supabase + Render + Netlify + GitHub Actions)
 
+## 업무지원 샘플 접수
+
+`AddClientIntake` 마이그레이션은 가상 관계, 접수, 처리 이력과 알림 테이블 4개를 추가한다. 기존 `MIGRATE_ON_STARTUP=true`로 적용하며 레지스트리는 첫 접수 또는 데모 시드에서 준비한다. 새 외부 서비스 키나 메일 권한은 필요 없다. `/intake`는 고정 가상 사례만 받으며 실제 메일 본문을 POST할 수 없다. 역할 헤더는 시연용이다.
+
+기존 `reset-demo` 예약은 가상 접수와 이력, 알림을 지우고 관계 레지스트리를 복원한다. 실제 법령 실행과 `agent_runtime` 분석 상태는 이 추가 기능에서 삭제하지 않는다. 메일함 OAuth, 실제 사용자 인증과 고객 자료 처리는 별도 구현이 필요하다. [설계와 잠금 계약](features/client-intake/design.md)
+
 배포에는 `backend/Dockerfile`, `ai/Dockerfile`, `render.yaml`, `web/netlify.toml`, `.github/workflows/{ci,collect,reset-demo}.yml`을 사용한다. `docker-compose.yml`과 Dockerfile 세 종으로 로컬에서 실행할 수 있다.
 현재 구성은 Render의 API와 AI 서비스, Netlify 웹, Supabase PostgreSQL이다. Vercel에서 운영하던 시기의 설정은 날짜가 붙은 배포 기록에 남겨 두었다.
 
