@@ -1,6 +1,6 @@
 # README의 그림과 편집 원본
 
-[최신 README](../../README.md)의 그림은 Deep Agents 운영 전환 상태를 기준으로 한다. LangGraph와의 직접 비교 및 현재 시스템 구조도를 새로 그렸으며, 기존 배너와 업무·복구 흐름도는 유지했다. 생성 그림은 개요를 보여 주며 정확한 분기와 편집은 Mermaid 원본을 기준으로 한다.
+[최신 README](../../README.md)의 그림은 Deep Agents 운영 전환 상태를 기준으로 한다. 에이전트 내부 구조의 세 단계 변화와 현재 시스템 구조를 보여주며, 기존 배너와 업무·복구 흐름도는 유지했다. 생성 그림은 개요를 보여 주며 정확한 분기와 편집은 Mermaid 원본을 기준으로 한다.
 
 | 새 3D 그림 | 편집 원본 | 상세 SVG |
 |---|---|---|
@@ -8,9 +8,9 @@
 | [현재 시스템 구조](../images/system-production-deep-agents-2026-12-09.png) | [system-production-deep-agents.mmd](system-production-deep-agents.mmd) | [SVG](system-production-deep-agents.svg) |
 | [수집에서 사람 승인까지](../images/workflow-deep-agents-active-2026-12-09.png) | [workflow-deep-agents-active.mmd](workflow-deep-agents-active.mmd) | [SVG](workflow-deep-agents-active.svg) |
 | [분석 실행과 복구](../images/runtime-deep-agents-active-2026-12-09.png) | [runtime-deep-agents-active.mmd](runtime-deep-agents-active.mmd) | [SVG](runtime-deep-agents-active.svg) |
-| [LangGraph와 Deep Agents 비교](../images/langgraph-vs-deep-agents-production-2026-12-09.png) | [langgraph-vs-deep-agents-production.mmd](langgraph-vs-deep-agents-production.mmd) | [SVG](langgraph-vs-deep-agents-production.svg) |
+| [에이전트 내부 구조의 변화](../images/agent-evolution-structure-2026-12-09.png) | [agent-evolution-structure.mmd](agent-evolution-structure.mmd) | [SVG](agent-evolution-structure.svg) |
 
-[새 비교도와 구조도 제작 기록](production-deep-agents-illustrations.md) · [새 생성 프롬프트](production-deep-agents-prompts.json) · [직전 운영 상태 편집 기록](deep-agents-active-3d-illustrations.md)
+[에이전트 구조도 제작 기록](agent-evolution-structure.md) · [새 구조도 프롬프트](agent-evolution-structure-prompt.json) · [시스템 구조도와 2열 비교 제작 기록](production-deep-agents-illustrations.md)
 
 ## 확인할 구현
 
@@ -26,6 +26,8 @@
 같은 분석은 저장한 상태의 다음 미완료 지점부터 재개한다. 외부 호출 직후 저장 전에 중단되면 해당 호출은 반복될 수 있다. 모드별 상태를 분리하며 두 모드를 동시에 실행하지 않는다. 변호사와 필요한 경우 파트너가 최종 승인한다. 가상 메모와 하위 에이전트 요약은 원문 근거가 아니다.
 
 ## 이전 그림
+
+[에이전트 구조 개편 전 README](../history/README-before-agent-structure-2026-12-09.md)와 [직전 2열 비교 그림](../images/langgraph-vs-deep-agents-production-2026-12-09.png), [Mermaid](langgraph-vs-deep-agents-production.mmd), [SVG](langgraph-vs-deep-agents-production.svg), [생성 프롬프트](production-deep-agents-prompts.json)를 보존했다.
 
 [운영 비교 개편 전 README](../history/README-before-production-comparison-2026-12-09.md)에 직전 시스템 구조도와 Python 루프→LangGraph→Deep Agents의 세 단계 비교 그림을 보존했다. [직전 3D 그림 4종과 편집 자료](deep-agents-active-3d-illustrations.md), [최초 생성 프롬프트](deep-agents-3d-prompts.json), [보정 프롬프트](deep-agents-3d-corrections.json)도 유지한다.
 
@@ -47,7 +49,7 @@ Mermaid CLI 11.17.0과 [공유 설정](mermaid-config.json)을 사용한다. 저
 mmdc -i docs/diagrams/system-production-deep-agents.mmd -o docs/diagrams/system-production-deep-agents.svg -c docs/diagrams/mermaid-config.json -w 1600
 mmdc -i docs/diagrams/workflow-deep-agents-active.mmd -o docs/diagrams/workflow-deep-agents-active.svg -c docs/diagrams/mermaid-config.json -w 1600
 mmdc -i docs/diagrams/runtime-deep-agents-active.mmd -o docs/diagrams/runtime-deep-agents-active.svg -c docs/diagrams/mermaid-config.json -w 1600
-mmdc -i docs/diagrams/langgraph-vs-deep-agents-production.mmd -o docs/diagrams/langgraph-vs-deep-agents-production.svg -c docs/diagrams/mermaid-config.json -w 1600
+mmdc -i docs/diagrams/agent-evolution-structure.mmd -o docs/diagrams/agent-evolution-structure.svg -c docs/diagrams/mermaid-config.json -w 1600
 ```
 
 3D 자산은 내장 이미지 생성 도구와 위 프롬프트로 제작한다. 실제 스크린샷은 별도 화면 기록으로 유지한다. 문서 수정 뒤 상대 링크와 앵커, 보관본의 내용 보존, 그림의 글자와 연결을 확인한다.
