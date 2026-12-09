@@ -8,7 +8,7 @@
 
 법령이 바뀌면 관련 실무그룹을 찾고 변경 조문과 자료를 대조해야 합니다. LexWatch는 자료 수집부터 관련성 분류, 근거 조회, 초안 작성과 자동 검사까지 연결했습니다. 변호사는 문장과 원문을 나란히 확인하고 승인하거나 반려합니다.
 
-[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md)
+[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [업무지원 추가 전 README](docs/history/README-before-client-intake-2026-12-09.md)
 
 ## 현재 상태
 
@@ -59,7 +59,9 @@
 
 ## 시스템 구조
 
-![현재 LexWatch 구조. 브라우저가 Netlify 화면과 Render의 .NET API를 각각 호출한다. Python의 Deep Agents는 LangGraph 위에서 실행하고 하나의 Supabase DB 안에서 업무 데이터와 분석 상태를 구분한다.](docs/images/system-production-deep-agents-2026-12-09.png)
+![현재 LexWatch 구조. 업무지원의 샘플 접수와 관계 검사는 .NET에서 처리하고, 공개 법령 조사만 Python의 Deep Agents에 요청한다. 접수 자료를 모델에 전달하지 않는다.](docs/images/system-client-intake-2026-12-09.png)
+
+업무지원은 고객과 사건의 관계를 서버 규칙으로 검사하는 별도 흐름입니다. 아래 Deep Agents 설명은 공개 법령 분석에 해당합니다. [기존 분석 상세 구조](docs/images/system-production-deep-agents-2026-12-09.png)도 보관했습니다.
 
 **.NET이 업무를 진행하고, Deep Agents가 필요한 원문을 조사해 초안을 준비합니다.** 부모 에이전트가 필요에 따라 계획을 세우거나 `source-researcher`에 원문 조사를 맡깁니다. LangGraph는 이 분석 내부의 완료 지점을 저장하고 재개하는 기반입니다. 별도 `langgraph` 모드는 문제가 생겼을 때 선택할 복귀 경로로 유지합니다.
 
@@ -72,7 +74,25 @@
 | 데이터 저장소 | 법령, 근거, 초안, 승인, 검색 색인과 분석 상태 | PostgreSQL, pgvector / Supabase |
 | 검사와 배포 | 테스트, API 계약 검사, Docker 빌드와 배포 | GitHub Actions, Docker, Render CLI, Netlify CLI |
 
-브라우저는 .NET API를 직접 호출합니다. Python의 분석 결과는 .NET을 거쳐 업무 데이터로 저장합니다. 분석 체크포인트와 누적 예산은 **같은 DB 서버의 별도 `agent_runtime` 스키마**에 두고 서비스 역할의 권한을 제한했습니다. 모델에는 업무 저장이나 승인 도구를 제공하지 않습니다. [현재 구조도 편집 원본](docs/diagrams/system-production-deep-agents.mmd) · [확대 SVG](docs/diagrams/system-production-deep-agents.svg)
+브라우저는 .NET API를 직접 호출합니다. Python의 분석 결과는 .NET을 거쳐 업무 데이터로 저장합니다. 분석 체크포인트와 누적 예산은 **같은 DB 서버의 별도 `agent_runtime` 스키마**에 두고 서비스 역할의 권한을 제한했습니다. 모델에는 업무 저장이나 승인 도구를 제공하지 않습니다. [현재 구조도 편집 원본](docs/diagrams/system-client-intake.mmd) · [확대 SVG](docs/diagrams/system-client-intake.svg)
+
+## 의뢰 접수와 관계 확인
+
+[업무지원](https://lexwatch-web.netlify.app/intake)에서 **가상 메일 9개 사례**로 접수부터 심사와 담당자 알림까지 살펴볼 수 있습니다. 고객의 메일이라고 바로 배정하면 상대방의 수임 관계를 놓칠 수 있습니다. 반대로 상대방이 보냈다는 이유만으로 차단하면 기존 사건의 업무 연락을 놓칩니다.
+
+![가상 메일 접수 흐름. 기존 사건 연락은 참여 관계 확인 후 담당자에게 배정하고, 신규 의뢰는 의뢰인과 상대방의 관계를 검사한다. 제한 후보는 자동 배정을 보류하며 외부 메일은 보내지 않는다.](docs/images/client-intake-workflow-2026-12-09.png)
+
+| 들어온 연락 | 처리 방식 |
+|---|---|
+| 기존 고객의 진행 문의, 상대방 대리인의 서류 | 현재 사건과 발신자의 참여 관계를 확인해 기존 담당자에게 배정 |
+| 현재 관계에서 충돌 후보가 없는 신규 의뢰 | 파트너가 검사 범위를 검토하고 진행 여부 기록 |
+| 같은 사건 반대편 또는 현재 고객과 대립하는 새 요청 | 자동 배정을 보류하고 파트너에게 알림. 일반 진행으로 해제 금지 |
+| 과거 고객이나 상담 이력이 관련된 요청 | 이력의 관련성 검토. 자동 수임 불가 확정과 구분 |
+| 같은 이름의 새 주소, 상대방 정보 누락 | 정보 보완 후 재검사. 이름이나 도메인만으로 동일인 확정 금지 |
+
+파트너는 접수와 검사 근거를 확인하고, 변호사는 배정된 접수를 처리합니다. 알림 읽음과 접수 완료는 별도로 기록합니다. 같은 샘플을 다시 받아도 결정과 알림을 중복 생성하지 않으며, 검사 뒤 관계 정보가 바뀌거나 다른 처리가 먼저 저장되면 오래된 화면의 결정을 거절합니다.
+
+**현재는 공개 데모의 고정 가상 자료만 받습니다.** 실제 메일함 OAuth, 실제 고객정보 입력과 외부 회신은 연결하지 않았습니다. 역할 전환은 시연용이며 실제 사용자 인증을 대신하지 않습니다. 최종 법률 판단이나 수임 계약 체결도 자동화하지 않습니다. [명세와 국내외 조사](docs/features/client-intake/spec.md) · [검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [흐름도 편집 원본](docs/diagrams/client-intake-workflow.mmd)
 
 ### 역할을 이렇게 나눈 이유
 

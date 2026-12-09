@@ -1,0 +1,24 @@
+%% Fixed sample mail workflow; no actual inbox integration or outbound email.
+flowchart TB
+  A["가상 메일 9개 사례<br/>중복 수신은 한 접수로 유지"] --> B{"신규 의뢰인가요?"}
+  B -->|기존 사건 연락| C["사건과 발신자 참여 관계 확인"]
+  C -->|확인 완료| G["기존 사건 담당자 배정"]
+  C -->|확인 부족| D["정보 보완"]
+  B -->|신규 의뢰| E["의뢰인과 상대방 확인<br/>현재 수임 · 과거 수임 · 상담 관계 검사"]
+  E -->|정보 부족| D
+  D -->|허용된 가상 자료 보완| E
+  E -->|충돌 후보| F["자동 배정 보류<br/>파트너 심사"]
+  E -->|후보 미발견| H["접수 검토<br/>파트너 심사"]
+  F -->|제한 결정| I["수임 제한 기록<br/>외부 메일 발송 없음"]
+  F -->|과거 이력 관련성 검토| H
+  H -->|검토 후 진행| J["접수 담당자 배정"]
+  G --> K["변호사 역할의 내부 알림"]
+  J --> K
+  K --> L["읽음 표시와 접수 처리 완료<br/>각각 별도 기록"]
+  M["같은 사건 반대편 등 현재 제한 후보<br/>일반 진행으로 해제할 수 없음"] -.-> F
+  classDef normal fill:#eef3fb,stroke:#1f3a68,color:#1b1d22;
+  classDef hold fill:#fff2d9,stroke:#8a5300,color:#1b1d22;
+  classDef done fill:#e8f4ec,stroke:#23643b,color:#1b1d22;
+  class A,B,C,E,H normal;
+  class D,F,I,M hold;
+  class G,J,K,L done;

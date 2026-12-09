@@ -1,0 +1,222 @@
+<p align="center">
+  <img src="../../docs/images/hero-deep-agents-2026-12-09.png" alt="LexWatch: 법령 개정에서 근거 있는 검토 초안까지. 원문을 읽는 부엉이와 .NET, Python, LangGraph, Deep Agents 기술 표시" width="100%">
+</p>
+
+# LexWatch
+
+**공포된 법령 개정을 수집하고, 변호사가 검토할 영향 분석 초안과 원문 근거를 준비하는 서비스입니다.**
+
+법령이 바뀌면 관련 실무그룹을 찾고 변경 조문과 자료를 대조해야 합니다. LexWatch는 자료 수집부터 관련성 분류, 근거 조회, 초안 작성과 자동 검사까지 연결했습니다. 변호사는 문장과 원문을 나란히 확인하고 승인하거나 반려합니다.
+
+[**서비스 열기**](https://lexwatch-web.netlify.app) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](../../docs/history/README.md) · [이번 개편 전 README](../../docs/history/README-before-agent-structure-2026-12-09.md)
+
+## 현재 상태
+
+**현재 운영 분석은 Deep Agents입니다. LangGraph 기반의 복구를 유지하면서 조사 계획과 원문 조사 위임을 사용합니다.**
+
+최종 후보 제출의 공급자 호환성을 보완한 뒤 실제 서버 재시작, 같은 분석 재개와 완료 응답 재사용을 확인했습니다. .NET 자동 재시도에서도 입력을 유지하며 초안이 한 건만 저장됐습니다. 실제 LangGraph 복귀와 Deep Agents 재활성화까지 검증했고 수집 예약도 복원했습니다. 운영 모델 공급자는 기존 Groq를 명시 선택했습니다. [운영 전환 검증](../../docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md)
+
+| 항목 | 확인한 내용 |
+|---|---|
+| 제공하는 업무 | 노동, 개인정보, 금융 실무그룹의 법령 개정 검토 |
+| 운영 서비스 | Next.js 검토 화면, .NET 업무 API와 워커, Python AI 서비스 |
+| 운영 분석 | `deepagents`: 계획과 원문 조사 위임, LangGraph 체크포인트 재개 |
+| 복귀 경로 | `langgraph`와 `legacy` 유지. 모드 전환에도 누적 예산 보존 |
+| 사람의 역할 | 초안과 근거 대조, 수정, 승인과 반려. 필요한 경우 파트너 최종 승인 |
+| 데모 범위 | 공개 데이터와 데모 역할. 실제 의뢰인 문서와 외부 발송은 제외 |
+
+[화면 둘러보기](#화면-둘러보기) · [시스템 구조](#시스템-구조) · [에이전트의 변화](#에이전트의-변화) · [분석 실행과 복구](#분석-실행과-복구) · [검증 결과와 한계](#검증-결과와-한계) · [로컬 실행](#로컬에서-실행하기)
+
+## 화면 둘러보기
+
+로그인 없이 **변호사 / 파트너 / 관리자** 역할을 바꿔 볼 수 있습니다. 무료 서버의 첫 접속에는 약 1분이 걸릴 수 있습니다.
+
+1. **승인 대기함에서 초안을 고릅니다.** 그룹별 검토 대상과 자동 검사에서 발견한 문제를 확인합니다.
+2. **초안의 문장을 원문과 대조합니다.** 인용을 누르면 근거와 개정 전후 조문을 확인할 수 있습니다. 검토 보조 채팅에는 현재 검토 건에 관한 질문을 할 수 있습니다.
+3. **승인 과정을 확인합니다.** 승인, 수정 후 승인, 반려를 기록합니다. 추가 검토 대상은 파트너 최종 승인을 거쳐 데모 알림함에 표시합니다.
+
+| 승인 대기함 | 초안과 근거 대조 |
+|---|---|
+| ![그룹별 초안과 검토 상태를 보여 주는 실제 승인 대기함 기록](../../docs/screenshots/01-approval-queue.png) | ![초안과 원문을 나란히 보여 주는 실제 검토 화면 기록](../../docs/screenshots/02-draft-detail.png) |
+
+스크린샷은 기존 실제 화면 기록입니다. 관리자는 실행 이력에서 단계별 실패와 재시도, 소요 시간과 모델 공급자를 확인할 수 있습니다. **법안 레이더**에서는 관심 법률의 발의 개정안 진행 단계를 살펴볼 수 있으며, 공포 전 법안의 AI 영향 분석은 수행하지 않습니다. [전체 화면과 사용 가이드](../../docs/history/README-before-refresh-2026-12-08.md#3분-사용-가이드)
+
+## 수집에서 사람 승인까지
+
+![법령 수집, 근거 조회와 초안, 자동 검사와 사람 검토, 최종 승인 후 데모 알림함의 3D 흐름도. 근거 부족은 초안 보류로 분기하며 Deep Agents 운영 상태를 표시한다.](../../docs/images/workflow-deep-agents-active-2026-12-09.png)
+
+업무의 순서는 .NET 코드로 정하고, 분석 중 필요한 원문은 AI가 읽기 전용 도구로 조회합니다.
+
+| 단계 | 처리하는 일 |
+|---|---|
+| 수집과 분류 | 국가법령정보센터의 공포 법령을 수집하고 노동, 개인정보, 금융 중 관련 그룹을 분류 |
+| 검색과 분석 | 변경 조문과 관련 근거를 추리고 필요한 조문, 판례와 행정규칙 원문을 조회해 초안 작성 |
+| 자동 검사 | 문장의 인용, 조문 번호와 숫자, 날짜, 근거를 벗어난 해석을 확인 |
+| 사람 검토 | 변호사가 원문과 대조해 수정하거나 승인 또는 반려. 추가 검토 대상은 파트너가 최종 승인 |
+| 안내 | 필요한 사람 승인을 모두 받은 뒤 데모 알림함에 안내문 생성 |
+
+**유효한 원문과 인용을 확보하지 못하면 초안을 보류합니다.** 분류 점수는 그룹 관련성이고 초안 정확도 점수가 아닙니다. 자동 검사 통과도 법률적 정답을 보장하지 않으며, 최종 판단과 승인은 사람이 맡습니다. [업무 흐름 편집 원본](../../docs/diagrams/workflow-deep-agents-active.mmd)
+
+## 시스템 구조
+
+![현재 LexWatch 구조. 브라우저가 Netlify 화면과 Render의 .NET API를 각각 호출한다. Python의 Deep Agents는 LangGraph 위에서 실행하고 하나의 Supabase DB 안에서 업무 데이터와 분석 상태를 구분한다.](../../docs/images/system-production-deep-agents-2026-12-09.png)
+
+**.NET이 업무를 진행하고, Deep Agents가 필요한 원문을 조사해 초안을 준비합니다.** 부모 에이전트가 필요에 따라 계획을 세우거나 `source-researcher`에 원문 조사를 맡깁니다. LangGraph는 이 분석 내부의 완료 지점을 저장하고 재개하는 기반입니다. 별도 `langgraph` 모드는 문제가 생겼을 때 선택할 복귀 경로로 유지합니다.
+
+| 구성 | 맡은 일 | 기술과 운영 위치 |
+|---|---|---|
+| 검토 화면 | 초안과 근거 대조, 승인, 실행 이력 | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Base UI / Netlify |
+| 업무 API와 워커 | 수집, 업무 상태, 단계 재시도, 초안 저장과 승인 | .NET 10, ASP.NET Core, EF Core, OpenTelemetry / Render |
+| AI 서비스 | 분류, 원문 조회, 영향 분석, 과잉해석 검사와 검토 보조 | Python 3.12, FastAPI, Deep Agents와 LangGraph / Render |
+| 운영 모델 | 기존 모델로 도구 선택과 초안 작성, 검사 | Groq `openai/gpt-oss-120b` 명시 선택 |
+| 데이터 저장소 | 법령, 근거, 초안, 승인, 검색 색인과 분석 상태 | PostgreSQL, pgvector / Supabase |
+| 검사와 배포 | 테스트, API 계약 검사, Docker 빌드와 배포 | GitHub Actions, Docker, Render CLI, Netlify CLI |
+
+브라우저는 .NET API를 직접 호출합니다. Python의 분석 결과는 .NET을 거쳐 업무 데이터로 저장합니다. 분석 체크포인트와 누적 예산은 **같은 DB 서버의 별도 `agent_runtime` 스키마**에 두고 서비스 역할의 권한을 제한했습니다. 모델에는 업무 저장이나 승인 도구를 제공하지 않습니다. [현재 구조도 편집 원본](../../docs/diagrams/system-production-deep-agents.mmd) · [확대 SVG](../../docs/diagrams/system-production-deep-agents.svg)
+
+### 역할을 이렇게 나눈 이유
+
+**.NET은 업무 상태, Python은 분석 내부의 판단을 담당합니다.** 모델이 승인이나 알림을 실행하지 않도록 경계를 뒀습니다. .NET 워커가 처리할 단계를 가져오고 재시도하며, 최종 결과 저장 전에 실행 소유권과 근거 충돌을 재확인합니다.
+
+**검색은 키워드와 의미 검색을 함께 사용합니다.** 조문 번호와 법률 용어는 BM25로, 다른 표현은 벡터 검색으로 찾고 순위를 합칩니다(RRF). 변경 조문과 선택한 근거를 모델에 제공하는 RAG 방식이며, 임베딩을 사용할 수 없으면 키워드 검색으로 동작합니다. [검색 명세와 평가](../../docs/features/hybrid-rag/spec.md)
+
+**원문과 생성된 설명을 구분합니다.** 검색 목록은 실제 본문을 확보한 근거와 다르게 취급합니다. 본문의 자료 ID, 공개 주소, 원문 해시와 사용 구절을 보존하고, 하위 에이전트의 요약이나 가상 메모는 인용 근거로 채택하지 않습니다.
+
+**실제 모델과 대체 실행을 구분합니다.** 코드는 NVIDIA → Cloudflare → Groq 자동 공급자 경로와 명시 선택을 지원합니다. 현재 운영은 Cloudflare 일일 무료 한도 소진에 따라 이미 연결된 Groq를 선택했으며 기존 모델과 키, 과금은 바꾸지 않았습니다. 자동 경로 복원은 Cloudflare 정상화 후 다시 검증합니다. 키가 없을 때 사용하는 대체 구현도 화면과 기록에 표시합니다. 검토 보조 채팅은 민감정보를 가리고 질문과 답변 본문을 서버에 저장하지 않습니다.
+
+## 에이전트의 변화
+
+![Python 루프, LangGraph, Deep Agents의 내부 구조를 세 단계로 비교한다. 단일 도구 루프에서 노드별 상태 저장과 재개를 추가하고, 현재는 LangGraph 위에 부모와 원문 조사 담당을 배치한다. 조사 결과는 부모로 돌아오며 공통 검증 뒤 .NET 저장과 사람 승인을 거친다.](../../docs/images/agent-evolution-structure-2026-12-09.png)
+
+### Python 루프에서 조사 역할 분리까지
+
+처음에는 **하나의 Python 에이전트가 도구 선택과 원문 조회, 초안 작성을 반복**했습니다. 서버가 중단되면 .NET이 해당 분석 단계를 다시 시도했습니다.
+
+LangGraph를 도입하면서 판단과 도구 실행, 검증과 보완을 그래프 노드로 나누고 완료한 상태를 DB에 저장했습니다. 조사 주체는 여전히 하나지만, 같은 분석을 다시 요청하면 **저장된 완료 지점 다음부터 이어갈 수 있게 됐습니다.**
+
+현재 Deep Agents는 이 LangGraph 기반 위에서 실행합니다. 부모 에이전트가 조사 방향과 후보 작성을 맡고, 필요한 원문 확보를 `source-researcher`에 맡길 수 있습니다. **복구 기능을 유지하면서 조사 역할을 나눈 구조**이며, 부모가 직접 조회하는 경로도 남아 있습니다. [구조도 편집 원본](../../docs/diagrams/agent-evolution-structure.mmd) · [확대 SVG](../../docs/diagrams/agent-evolution-structure.svg)
+
+### 현재 에이전트가 자료를 주고받는 방식
+
+1. **부모가 조사할 내용을 정합니다.** .NET이 보낸 고정 입력과 이미 확보한 근거를 바탕으로 필요한 경우 계획을 세웁니다. 분석별 가상 메모는 부모만 수정할 수 있습니다.
+2. **조사 담당은 원문을 확보해 부모에게 돌려줍니다.** `source-researcher`는 허용된 읽기 전용 도구를 사용하며 다른 에이전트로 재위임하지 않습니다. 실제 확보한 근거와 호출 기록을 반환하고, 근거 ID와 원문 버전을 확인해 상태에 합칩니다. 조사 요약이나 메모는 인용 근거로 사용하지 않습니다.
+3. **부모의 후보를 별도로 검증합니다.** 부모가 작성한 최종 후보는 공통 원문·인용 검증과 필요한 경우 한 번의 보완을 거칩니다. 조사 담당이 직접 최종 초안을 저장하거나 승인하지 않습니다.
+4. **업무 처리는 .NET과 사람이 이어갑니다.** .NET이 검증 결과와 근거를 확인해 초안을 저장하고 후속 크리틱 검사를 진행합니다. 변호사는 초안과 원문을 대조해 수정하거나 승인 또는 반려합니다.
+
+부모와 자식은 같은 분석의 모델·도구·원문 호출 예산을 공유합니다. 각자의 완료 상태는 체크포인트로 저장하므로, 저장을 마친 원문 도구 결과를 재개 때 다시 사용할 수 있습니다. 외부 호출 직후 저장 전에 종료되면 해당 호출은 반복될 수 있습니다.
+
+### LangGraph와 Deep Agents 비교
+
+**계획과 위임은 선택입니다.** 짧은 분석에서는 부모가 직접 처리하며, 위임을 쓰는 경우에도 같은 호출 예산과 원문 검증을 적용합니다.
+
+| 비교 항목 | 이전 운영: LangGraph | 현재 운영: Deep Agents |
+|---|---|---|
+| 조사 흐름 | 한 에이전트가 도구 선택과 원문 조회를 반복 | 같은 원문 도구에 조사 계획과 한 단계 위임 추가 |
+| 원문 조사 | 주 에이전트가 허용된 조회 도구 실행 | 주 에이전트가 직접 조회하거나 `source-researcher`에 위임. 자식의 재위임은 금지 |
+| 자료 정리 | 근거 목록과 도구 호출 기록을 상태로 저장 | 읽기 전용 `/evidence/`와 부모만 수정하는 `/notes/` 가상 경로 추가 |
+| 중단 후 재개 | 저장한 그래프의 완료 지점 재사용 | 부모와 조사 에이전트의 완료 지점을 LangGraph 체크포인트로 재사용 |
+| 최종 후보 | 모델의 JSON 본문을 공통 검증에 전달 | JSON 본문 또는 부모 전용 `JSON` 제출 도구를 거쳐 같은 공통 검증에 전달 |
+| 호출 제한 | 같은 분석 ID의 누적 예산 적용 | 부모와 자식, 계획과 위임, 파일과 후보 제출까지 같은 예산에 합산 |
+| 초안 저장과 승인 | .NET이 최종 저장, 사람이 검토하고 승인 | 같은 저장 및 승인 경계 유지 |
+| 현재 역할 | 별도 복귀 모드와 Deep Agents 내부 복구 기반 | 운영 분석 모드 |
+
+실제 운영에서는 서버를 재시작한 뒤 같은 분석을 완료했고, 이미 저장한 원문 HTTP 요청은 **1회로 유지**됐습니다. .NET 자동 재시도에서도 고정 입력을 유지하며 **초안이 1건만 저장**됐습니다. 이 수치는 해당 검증 실행의 결과이며 전체 운영의 정확도나 평균 속도를 뜻하지 않습니다. [실제 운영 검증](../../docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md)
+
+**계획과 위임이 추가된 만큼 예산 관리와 상태 저장도 복잡해집니다.** 모든 요청에 위임을 강제하지 않고 도구와 모델 호출을 제한합니다. Deep Agents 도입으로 법률 정확도나 속도가 좋아졌다는 비교 결과는 아직 없습니다. 최종 후보 제출 후에도 원문과 인용 검증을 통과해야 초안으로 저장할 수 있습니다.
+
+LangChain은 모델과 도구를 연결하는 구성요소를, LangGraph는 상태를 가진 실행 흐름과 재개를, Deep Agents는 그 위에서 계획과 하위 에이전트, 자료 정리를 제공합니다. Deep Agents는 별도 AI 모델이 아니며 기존 Groq 모델에 연결했습니다.
+
+Python 루프에서 LangGraph까지의 초기 변화와 당시 수치는 [개발 이력](../../docs/history/README.md)에 보존했습니다. [직전 2열 비교 그림](../../docs/images/langgraph-vs-deep-agents-production-2026-12-09.png) · [이전 세 단계 개요](../../docs/images/evolution-deep-agents-active-2026-12-09.png) · [2열 비교도 편집 원본](../../docs/diagrams/langgraph-vs-deep-agents-production.mmd) · [확대 SVG](../../docs/diagrams/langgraph-vs-deep-agents-production.svg) · [Deep Agents 설계](../../docs/features/deep-agents/design.md)
+
+## 분석 실행과 복구
+
+![.NET의 고정 입력 아래 현재 Deep Agents와 LangGraph 복귀 경로의 실행 구조를 구분하고 모드별 체크포인트 및 공유 예산을 설명한 3D 그림](../../docs/images/runtime-deep-agents-active-2026-12-09.png)
+
+운영 Deep Agents는 필요한 조사 계획과 읽기 전용 조회, 한 단계 원문 조사 위임을 수행한 뒤 공통 인용 검증과 필요한 경우 한 번의 보완을 거칩니다. 별도 LangGraph 모드는 복귀 경로로 유지합니다. .NET의 같은 업무 단계(`StepRun`) 재시도는 같은 분석 ID를 사용합니다. 관리자가 새 업무 단계를 만들면 새 분석입니다. 그래프 버전이 바뀌면 대상 모드의 노드를 새로 시작하며, 입력이 바뀐 같은 분석 요청은 거절합니다.
+
+Deep Agents 모드에는 실제 `deepagents==0.7.46` 하네스를 연결했습니다. 계획과 위임은 필요한 경우 사용하며, 자식은 다시 위임하거나 메모를 쓸 수 없습니다. 주 에이전트만 `/notes/`를 수정하고 `/evidence/`는 읽기 전용입니다. 이 경로는 분석 상태 안의 가상 파일이며 호스트 파일이나 셸에 연결하지 않습니다.
+
+| 분석 한 건의 제한 | 적용 범위 |
+|---|---|
+| 모델 6회, 물리 공급자 요청 12회 | 부모와 자식, 후보 제출과 공급자 재시도가 누적 장부 공유 |
+| 도구 8회, 원문 HTTP 12회 | 계획과 위임, 가상 파일 및 후보 제출 도구를 포함 |
+| 보완 최대 1회 | 공통 인용 검증 뒤 필요한 경우에만 수행 |
+| 요청 120초, 누적 360초 | 같은 분석의 재시도와 재개에 적용 |
+| 상태 1MiB | 부모와 자식 namespace의 최신 상태와 pending writes를 보수적으로 합산 |
+
+한 모델 응답에서 도구를 여러 개 요청하면 실행 전에 거절합니다. 자동 요약과 암묵적 파일 offload는 비활성화했습니다. **같은 분석 ID와 고정 입력**으로 완료 지점을 재사용하지만, 외부 호출 직후 저장 전에 종료되면 해당 호출은 반복될 수 있습니다. 저장소 장애 때 다른 모드로 조용히 넘기지 않습니다.
+
+재개 기한은 24시간이며 7일이 지난 분석은 예약 정리합니다. 모드를 전환해도 분석 ID의 누적 호출 예산을 초기화하지 않습니다. [세부 실행 구조](../../docs/diagrams/runtime-deep-agents-active.mmd) · [활성화와 복귀 런북](../../docs/deploy.md#영향-분석-체크포인트-운영)
+
+### 초안 작성 뒤의 검사
+
+분석 내부의 원문 검증을 마쳐 초안이 생기면 별도의 ‘크리틱 3단’을 적용합니다. 승인 직전에는 수정된 초안으로 1·2단을 다시 검사합니다.
+
+| 검사 | 확인하는 것 | 실행 위치 |
+|---|---|---|
+| 1단 | 문장에 인용이 있고 저장된 근거 ID에 존재하는지 | .NET 규칙 |
+| 2단 | 조문 번호, 숫자와 날짜가 원문과 맞는지 | .NET 규칙 |
+| 3단 | 결론이 근거에서 말하는 범위를 벗어나는지 | Python과 모델 |
+
+## 검증 결과와 한계
+
+아래는 **2026-12-09 Deep Agents 구현과 운영 검증 기록**입니다. [구현 검증](../../docs/features/deep-agents/tasks.md) · [운영 검증](../../docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md) · [병합 이후 CI와 배포](https://github.com/hyunolike/lexwatch/actions/runs/48208263287)
+
+| 확인한 범위 | 결과와 해석 |
+|---|---|
+| 자동 검사 | Python 315개(실제 PostgreSQL, 생략 0), .NET 371개(생략 0), 웹 Vitest 368개와 CSS 13개 통과 |
+| 연결과 빌드 | API 계약 재생성 일치, 웹 타입 검사와 린트, Docker 이미지 3종 빌드, 웹/API/AI 배포 성공 |
+| 로컬 복구 | 실제 자식 프로세스 강제 종료 후 새 프로세스가 원문 HTTP 1회를 유지하며 초안 완료. 완료 응답 재사용 확인 |
+| 고정 계약 평가 v3 | 같은 40개 사례에서 legacy, langgraph, deepagents 각각 40/40. 실제 모델 정확도 측정은 아님 |
+| 실제 모델 격리 검증 | Groq에서 계획, 조사 위임, 원문과 후보 제출 및 검증 후 초안 완료. 모델 6회, 공급자 시도 9회, 도구 4회, 원문 HTTP 1회, 단일 실행 50.63초 |
+| 제한 컨테이너 | Linux 512MiB 제한에서 health, 키 없는 분석, 고정 공급자와 DB 분석 및 완료 응답 재사용 확인. native 제출을 포함한 마지막 실행 최대 RSS 약 109MiB |
+| 실제 운영 재시작 | 새 인스턴스가 같은 분석을 재개해 초안 완료. 모델 6회, 공급자 시도 6회, 도구 4회, 원문 HTTP 1회 유지. 완료 응답 재사용 확인 |
+| .NET 저장과 복귀 | 같은 단계의 자동 재시도 2회째 성공, 고정 입력 유지와 초안 1건 저장. 크리틱 3단계 성공. 실제 LangGraph 복귀 후 Deep Agents 재활성화와 누적 장부 보존 확인 |
+
+초기 운영 검증은 공급자 한도와 등록되지 않은 `JSON` 도구 호출로 실패했습니다. 출력 스키마가 있는 후보 제출 도구를 부모에만 등록해 공통 검증으로 넘기도록 보완한 뒤 전환 조건을 통과했습니다. 제출 자체가 검증이나 승인을 뜻하지는 않습니다. [초기 실패 기록](../../docs/features/deep-agents/reviews/2026-12-09-production-activation.md)과 [보완 후 실제 운영 검증](../../docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md), [기존 LangGraph 운영 검증](../../docs/features/agent-reliability/reviews/2026-12-08-production-activation.md)을 구분해 보존합니다.
+
+40/40은 개발자 작성 사례와 고정 응답을 사용하는 계약 검사입니다. v3는 원문 문자 일치로 지원 여부를 판정하며, 예상 정답을 공급자 입력에 넣지 않습니다. v2와 검증 공급자 조건이 다르므로 정확도 개선 수치로 비교하지 않습니다. [Deep Agents 결과](../../eval/results/deepagents_contract_v3_submission_2026-12-09.json) · [LangGraph](../../eval/results/langgraph_contract_v3_2026-12-09.json) · [legacy](../../eval/results/legacy_contract_v3_2026-12-09.json)
+
+남은 검증은 변호사 검수 정답을 사용한 실제 모델의 법률 정확도, 다중 인스턴스 부하와 장기 유휴 응답입니다. 무료 서비스의 한도와 공급자 오류로 분석이 보류될 수 있습니다. 공식 웹의 초기 로딩에서 React #418 오류도 관찰됐으며 원인은 확정하지 못했습니다. [발견 당시 기록](../../docs/history/README.md#확인하지-않은-것과-후속-사항)
+
+SSO, 실제 의뢰인 문서 처리, 외부 발송과 범용 법률 상담은 현재 범위에 포함하지 않습니다. 불완전하게 수집했던 과거 원문을 일괄 덮어쓰지 않으므로 정확한 원문이 필요하면 새 실행에서 수집해야 합니다.
+
+## 로컬에서 실행하기
+
+Docker와 Compose v2가 있으면 API 키 없이 실행할 수 있습니다.
+
+```bash
+docker compose up --build
+```
+
+| 주소 | 용도 |
+|---|---|
+| `http://localhost:3000` | 검토 화면 |
+| `http://localhost:5080` | .NET API |
+| `http://localhost:8000/health` | AI 상태 |
+
+키가 없으면 별도로 표시된 모델 대체 구현, 키워드 검색과 재현 데이터를 사용합니다. 실제 모델과 법령 API는 [.env.example](../../.env.example)을 참고해 설정합니다. 기본 분석 모드는 `legacy`이며 `langgraph`와 `deepagents`는 초기화된 체크포인트 DB와 연결 설정이 필요합니다. [Compose](../../docker-compose.yml) · [설정과 운영 절차](../../docs/deploy.md#영향-분석-체크포인트-운영)
+
+개발에는 .NET SDK 10, Python 3.12와 uv, Node.js 22와 pnpm을 사용합니다. Python의 DB 통합 테스트는 별도 `AGENT_TEST_DSN`이 필요하며 CI에는 구성돼 있습니다. [검증 재현 절차](../../docs/features/deep-agents/tasks.md)
+
+## 문서와 이전 이력
+
+README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명과 수치는 삭제하지 않고 해당 시점의 기록으로 연결합니다.
+
+| 내용 | 링크 |
+|---|---|
+| 이번 수정 전 전체 내용 | [에이전트 구조 개편 전 README](../../docs/history/README-before-agent-structure-2026-12-09.md), [운영 비교 개편 전 README](../../docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](../../docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](../../docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
+| 변경과 배포의 시간순 기록 | [개발 및 배포 이력](../../docs/history/README.md), [README Git 이력](https://github.com/hyunolike/lexwatch/commits/main/README.md) |
+| 더 이전 README | [독자 구성 개편 전](../../docs/history/README-before-audience-refresh-2026-12-09.md), [초기 보관본](../../docs/history/README-before-refresh-2026-12-08.md) |
+| Deep Agents 구현 | [명세](../../docs/features/deep-agents/spec.md), [설계](../../docs/features/deep-agents/design.md), [검토 수정](../../docs/features/deep-agents/reviews/2026-12-09-code-review.md) |
+| 원문 검증과 LangGraph 복구 | [명세](../../docs/features/agent-reliability/spec.md), [설계](../../docs/features/agent-reliability/design.md), [기존 운영 전환](../../docs/features/agent-reliability/reviews/2026-12-08-production-activation.md) |
+| 국내외 참고 자료 | [에이전트 고도화 조사](../../docs/features/agent-reliability/research.md), [Deep Agents SDK 확인](../../docs/features/deep-agents/research.md) |
+| 검색과 데이터 보호 | [하이브리드 검색](../../docs/features/hybrid-rag/spec.md), [AI 거버넌스](../../docs/features/ai-governance/spec.md) |
+| 운영 절차 | [배포와 예약 작업, 복귀 런북](../../docs/deploy.md) |
+| 그림과 편집 자료 | [새 그림과 Mermaid 원본](../../docs/diagrams/README.md), [새 에이전트 구조도 제작 기록](../../docs/diagrams/agent-evolution-structure.md), [시스템 구조도 제작 기록](../../docs/diagrams/production-deep-agents-illustrations.md) |
+
+코드는 `backend/`, `ai/`, `web/`로 나뉩니다. `eval/`에는 평가 사례와 결과, `fixtures/`에는 재현 데이터, `docs/`에는 명세와 검증 기록을 보관합니다.
+
+에이전트 구조 변화와 현재 시스템 구조도를 내장 이미지 생성 도구로 새로 제작했습니다. 기존 배너와 업무·복구 흐름도는 유지하며 같은 부엉이와 기술 표시를 사용했습니다. 실제 화면 기록은 생성 이미지와 구분했습니다. 이전 그림은 [이력](../../docs/history/README.md)에 그대로 남겼습니다.
+
+만든 사람: [hyunolike](https://github.com/hyunolike)

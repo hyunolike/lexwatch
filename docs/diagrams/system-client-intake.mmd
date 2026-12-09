@@ -1,0 +1,16 @@
+flowchart TB
+  U["브라우저 · Netlify<br/>법령 검토 / 업무지원 샘플"] --> N[".NET API · Render"]
+  N --> W["법령 업무 워커<br/>수집 → 검사 → 사람 승인"]
+  W --> A["Python · Render<br/>Deep Agents / LangGraph<br/>공개 법령의 원문 조사와 초안"]
+  A --> P["공개 법령 조회 도구 / Groq"]
+  N --> I["의뢰 접수 서비스<br/>고정 샘플 → 관계 규칙 → 파트너 심사<br/>배정과 내부 알림"]
+  I --> D["PostgreSQL · Supabase<br/>가상 관계 / 접수 / 이력 / 알림"]
+  W --> E["같은 DB의 법령 업무 데이터"]
+  A --> C["같은 DB의 agent_runtime 스키마<br/>완료 지점과 분석 예산"]
+  I -.-> B["실메일 OAuth와 외부 발송 없음<br/>고객 메일을 AI에 전달하지 않음"]
+  classDef normal fill:#eef3fb,stroke:#1f3a68,color:#1b1d22;
+  classDef agent fill:#f1edfa,stroke:#5b3fc4,color:#1b1d22;
+  classDef data fill:#e8f4ec,stroke:#23643b,color:#1b1d22;
+  class U,N,W,I normal;
+  class A,P,C agent;
+  class D,E data;

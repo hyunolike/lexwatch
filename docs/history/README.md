@@ -4,6 +4,8 @@
 
 ## 이전 README
 
+- [2026-12-09 업무지원 추가 전 보관본](README-before-client-intake-2026-12-09.md): `c6e95ca` 기준 README 전문을 보존했다. Deep Agents 운영과 구조 그림은 유지하고 상대 링크만 보관 위치에 맞췄다.
+
 - [2026-12-09 에이전트 구조 개편 전 보관본](README-before-agent-structure-2026-12-09.md): `32a72b5` 기준 전체 README와 직전 2열 비교 그림을 보존했다. 세 단계 내부 구조도와 부모·조사 담당의 자료 흐름을 설명하기 전 기록이며 상대 링크만 조정했다.
 
 - [2026-12-09 운영 비교 개편 전 보관본](README-before-production-comparison-2026-12-09.md): `7534500` 기준 전체 README와 Deep Agents 활성화 직후 그림을 보존했다. LangGraph와의 직접 비교 및 현재 시스템 구조도를 새로 추가하기 전 기록이며 상대 링크만 조정했다.
