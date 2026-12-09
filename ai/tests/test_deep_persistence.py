@@ -135,3 +135,25 @@ async def test_bad_native_tool_arguments_become_safe_hold(store,monkeypatch,valu
     result=await analyze(identified(),Bad())
     assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='INVALID_MODEL_OUTPUT'
     assert 'UPSTREAM-SENSITIVE' not in result.model_dump_json()
+
+
+async def test_native_submission_respects_exhausted_tool_budget(store,monkeypatch):
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents')
+    e=article();r=identified([e])
+    async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
+        for _ in range(8):await owner.reserve('tools')
+        await owner.finish(None,0)
+    result=await analyze(r,Scripted(tc('JSON',**final([e.id]))))
+    assert result.status=='insufficient_evidence' and result.analysis.termination_reason=='TOOLS_BUDGET_EXHAUSTED'
+    assert not result.memo
+
+
+async def test_native_submission_checkpoint_replays_without_new_calls(store,monkeypatch):
+    monkeypatch.setenv('AGENT_RUNTIME','deepagents')
+    e=article();r=identified([e])
+    result=await analyze(r,Scripted(tc('JSON',**final([e.id])),checks('supported',e.body)))
+    assert result.status=='ok'
+    assert await analyze(r,Scripted())==result
+    async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
+        counts=await owner.snapshot()
+        assert (counts['models'],counts['tools'])==(2,1)

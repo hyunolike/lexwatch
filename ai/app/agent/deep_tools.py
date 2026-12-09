@@ -73,6 +73,18 @@ def file_middleware(backend, writable):
     return FilesystemMiddleware(backend=backend, tools=['ls','read_file',*(['write_file','edit_file'] if writable else [])], tool_token_limit_before_evict=None, human_message_token_limit_before_evict=None)
 
 
+def submission_tool():
+    """End only the research harness; the outer graph still verifies every candidate."""
+    async def submit(runtime: ToolRuntime, **kwargs):
+        value = loop._Final.model_validate(kwargs).model_dump(mode='json')
+        public_state(value)
+        return Command(update={'submitted':value, 'messages':[ToolMessage('초안 후보 제출',name='JSON',tool_call_id=runtime.tool_call_id)]})
+    return StructuredTool.from_function(
+        name='JSON', description='조사가 끝나면 memo와 open_questions로 최종 초안 후보를 제출합니다. 제출 후 별도 원문 검증을 수행하며 업무 저장이나 승인을 실행하지 않습니다.',
+        args_schema=loop._Final.model_json_schema(), coroutine=submit, return_direct=True,
+    )
+
+
 def evidence_files(records):
     return {'/evidence/'+hashlib.sha256(e.id.encode()).hexdigest()[:24]+'.txt': create_file_data(e.id+'\n'+e.title+'\n'+e.body) for e in records}
 

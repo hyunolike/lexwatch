@@ -84,3 +84,52 @@ async def test_real_postgres_harness_saves_tool_routes_and_full_message_state(st
         state=await g.ainvoke(initial_state(),cfg,durability='sync')
         assert state['reason']=='SUPPORTED' and len(state['acquired'])==1
         assert (await owner.snapshot())['tools']==1
+
+
+async def test_native_json_submission_ends_harness_but_runs_common_verification():
+    e=article()
+    payload=final([e.id])
+    result,b,state=await invoke(req([e]),Scripted(tc('JSON',**payload),checks('supported',e.body)))
+    assert result.status=='ok' and result.memo[0].citations==[e.id]
+    assert b.counts['models']==2 and b.counts['tools']==1
+    assert state['submitted']==payload and [c.tool for c in result.tool_calls]==['JSON']
+
+
+async def test_native_submission_cannot_bypass_invalid_citation_check():
+    e=article()
+    result,b,state=await invoke(req([e]),Scripted(tc('JSON',**final(['missing-source'])),{'memo':[],'open_questions':['확인 필요']}))
+    assert result.status=='insufficient_evidence' and not result.memo
+    assert b.counts['models']==2 and b.counts['tools']==1
+
+
+async def test_groq_wire_declares_json_submission_schema(store):
+    import httpx,json
+    from app.providers.llm.nim import GroqProvider
+    e=article();sent=[]
+    def handle(request):
+        body=json.loads(request.content);sent.append(body)
+        if len(sent)==1:
+            names={t['function']['name'] for t in body.get('tools',[])}
+            if 'JSON' not in names:
+                return httpx.Response(400,json={'error':{'code':'tool_use_failed','message':"attempted to call tool 'JSON' which was not in request.tools"}})
+            message={'content':None,'tool_calls':[{'id':'native-final','type':'function','function':{'name':'JSON','arguments':json.dumps(final([e.id]))}}]}
+        else:
+            assert 'tools' not in body and body['response_format']['json_schema']['name']=='support_checks'
+            message={'content':json.dumps(checks('supported',e.body))}
+        return httpx.Response(200,json={'choices':[{'message':message}]})
+    provider=GroqProvider('test',max_retries=0,transport=httpx.MockTransport(handle))
+    from app.agent.deep_graph import build_deep_graph
+    r=identified([e])
+    async with store.owner(r.analysis_id,r.input_fingerprint,'deepagents-v1') as owner:
+        g=build_deep_graph(r,provider,owner,time.monotonic()+20,owner.saver)
+        state=await g.ainvoke(initial_state(),{'configurable':{'thread_id':owner.thread_id},'recursion_limit':100},durability='sync')
+        result=response(r,state,provider.info,False,'deepagents-v1',[])
+        counts=await owner.snapshot()
+    assert result.status=='ok' and len(sent)==2
+    assert (counts['models'],counts['providers'],counts['tools'])==(2,2,1)
+
+
+async def test_researcher_cannot_submit_a_final_draft():
+    from app.errors import AnalysisError
+    with pytest.raises(AnalysisError,match='UNKNOWN_TOOL'):
+        await invoke(req(),Scripted(tc('task',description='원문 조사',subagent_type='source-researcher'),tc('JSON',memo=[],open_questions=[])))
