@@ -23,6 +23,8 @@ public static partial class Telemetry
             .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
+            .MinimumLevel.Override("Microsoft.AspNetCore.Authentication", LogEventLevel.Fatal)
+            .MinimumLevel.Override("Microsoft.IdentityModel", LogEventLevel.Fatal)
             .Enrich.FromLogContext()
             .Enrich.With<TraceEnricher>()
             .WriteTo.Console(new RenderedCompactJsonFormatter()));
@@ -38,11 +40,11 @@ public static partial class Telemetry
     }
 
     /// <summary>주기적 /health 호출은 추적하지 않는다(UptimeRobot이 10분마다 부른다).</summary>
-    public static bool ShouldTraceRequest(PathString path) => !path.StartsWithSegments("/health");
+    public static bool ShouldTraceRequest(PathString path) => !path.StartsWithSegments("/health") && !path.StartsWithSegments("/api/mail-trial");
 
     /// <summary>법제처 호출의 쿼리에는 OC(인증값)가 들어 있다. 그 요청은 추적하지 않는다.</summary>
     public static bool ShouldTraceOutbound(Uri? uri) =>
-        uri is null || !OcQuery().IsMatch(uri.Query);
+        uri is null || !OcQuery().IsMatch(uri.Query) && uri.Host is not ("gmail.googleapis.com" or "oauth2.googleapis.com" or "accounts.google.com");
 
     [GeneratedRegex(@"[?&]OC=", RegexOptions.IgnoreCase)]
     private static partial Regex OcQuery();

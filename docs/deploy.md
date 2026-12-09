@@ -1,10 +1,47 @@
 # 배포 런북 (Supabase + Render + Netlify + GitHub Actions)
 
+## Gmail 개인 체험
+
+기존 공개 `/api/intake`와 분리된 `/api/mail-trial/*`를 사용한다. 브라우저는 같은 출처의 Next.js 경유 경로만 호출하며, 경유 서버가 고정 Render API 주소에 서버 전용 키를 붙인다. 실제 주소와 보호된 Google 접근 토큰, 개인 접수와 알림은 API 프로세스 메모리에만 있고 최대 20분 뒤 정리된다. API가 재시작하면 연결이 끝난다. 여러 API 인스턴스의 세션 공유는 지원하지 않는다.
+
+`MailTrialAttempts` 마이그레이션은 계정 HMAC, 요청 HMAC와 시도 시각만 저장한다. 현재 `MIGRATE_ON_STARTUP=true`로 반영한다. 계정 advisory lock과 복합 기본 키로 UTC 하루 10회 및 같은 요청의 24시간 재사용을 막는다. Google send는 장부 예약 뒤 한 번만 호출하며 실패한 시도도 한도에 포함한다. 공개 데모 초기화는 이 장부와 개인 메모리 세션을 건드리지 않는다.
+
+| 환경변수 | Render API | Netlify 웹 서버 |
+|---|---|---|
+| `MAIL_TRIAL_ENABLED` | Google 설정 완료 뒤 `true` | 필요 없음 |
+| `MAIL_TRIAL_ORIGIN` | `https://lexwatch-web.netlify.app` | 같은 값 |
+| `MAIL_TRIAL_GATEWAY_KEY` | 32바이트 이상 랜덤 값의 Base64 | API와 같은 값. 함수 실행 환경에 비밀로 설정 |
+| `MAIL_TRIAL_ACCOUNT_KEY` | 별도 32바이트 이상 랜덤 Base64 HMAC 키 | 넣지 않음 |
+| `MAIL_TRIAL_GOOGLE_CLIENT_ID` | Google Web OAuth 클라이언트 ID | 넣지 않음 |
+| `MAIL_TRIAL_GOOGLE_CLIENT_SECRET` | Google 클라이언트 비밀값 | 넣지 않음 |
+| `MAIL_TRIAL_ALLOWED_EMAILS` | Google 테스트 사용자와 일치하는 본인 주소. 쉼표 구분 | 넣지 않음 |
+
+이 값은 `NEXT_PUBLIC_*`, Git, 빌드 출력이나 채팅에 넣지 않는다. 키를 교체하면 기존 세션은 종료된다. HMAC 키를 바꾸면 기존 계정의 한도 연결도 달라지므로 하루 한도를 초기화하는 수단으로 교체하지 않는다. OAuth 토큰을 영속 쿠키에 넣지 않고 오프라인 refresh token도 요청하지 않는다.
+
+### Google 설정 순서
+
+1. 전용 프로젝트 `lexwatch-mail-trial-261209`를 사용한다. Gmail API 활성화까지 준비했으며 기존 다른 프로젝트나 과금 계정을 바꾸지 않았다.
+2. Google Auth Platform에서 앱 이름과 지원 연락처를 설정한다. Audience는 External/Testing으로 두고 실제 연결할 본인 계정을 테스트 사용자에 등록한다. 일반 공개로 전환하거나 검증을 마쳤다고 표시하지 않는다.
+3. Data Access에 `openid`, `email`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/gmail.readonly`를 설정한다. 읽기 권한은 넓은 범위이므로 동의 화면과 앱에서 이를 설명한다.
+4. Web application OAuth 클라이언트를 만들고 리디렉션 URI를 정확히 `https://lexwatch-web.netlify.app/api/mail-trial/oauth/callback`로 등록한다. 로컬은 `http://localhost:3000/api/mail-trial/oauth/callback`를 별도로 추가한다. Render API 주소를 callback으로 등록하지 않는다.
+5. 위 환경변수를 각 서비스의 비밀 환경변수에 설정한 뒤 배포한다. 필수 값이 비었으면 `/api/mail-trial/config`는 `ready:false`이고 연결은 닫힌다. 가상 체험은 계속 제공한다.
+6. 실제 브라우저에서 Google로 연결한다. 최종 Google 계정 선택과 권한 동의는 계정 소유자가 수행한다. 고정 시험 메일 한 통의 발송, 해당 Message-ID·마커·본인 주소 및 INBOX 확인, 개인 접수와 알림을 구분해 검증 기록에 남긴다.
+
+`gmail.readonly`는 제한된 범위이며 앱 유형과 사용 방식에 따라 Google 검증 및 추가 요구사항이 적용될 수 있다. 현재 테스트 사용자 제한을 유지한다. OAuth 관련 최신 절차와 근거는 [공식 자료 조사](features/gmail-experience/research.md)를 따른다. 원본 Gmail 메일과 Google grant는 체험 로그아웃 후에도 남으며, 권한 해제는 Google 계정의 연결 관리에서 별도로 수행한다.
+
+### 로컬 확인과 장애 처리
+
+API는 `MAIL_TRIAL_ORIGIN=http://localhost:3000` 및 승인된 Google 로컬 callback을 사용해 5080에서 실행한다. Next.js 개발 서버에도 같은 origin과 gateway 키를 넣는다. 개발 모드의 이 조합에서만 경유 대상이 `http://localhost:5080`이며 운영은 고정 Render 주소다. 운영 쿠키는 `__Host-lw-mail`, Secure, HttpOnly, SameSite=Lax이다. 로컬 HTTP loopback에는 별도 이름 `lw-mail-trial`을 사용한다.
+
+발송 응답이 끊기면 같은 시험 메일을 자동으로 다시 보내지 않는다. 개인 체험함을 새로 조회한 뒤 해당 시험 메일의 수신을 확인한다. 새 메일이 필요하면 별도의 발송 확인을 거쳐 새 요청 ID로 보낸다. Gmail 필터로 INBOX에 없는 메일은 접수하지 않는다. 로그인 만료와 권한 거절은 재연결을 안내하고, 429는 발송 실패 또는 수신 확인 지연으로 표시한다.
+
+애플리케이션 추적에서는 `/api/mail-trial`과 Gmail/OAuth 호출을 제외한다. 공급자 응답 원문이나 인증 예외를 로그로 넘기지 않는다. 호스팅 사업자의 접근 로그 및 Google 자체 기록은 앱 메모리 보관 정책과 별개이므로 운영 설정에서 확인한다. [구현과 실제 연결 검증 상태](features/gmail-experience/reviews/2026-12-09-validation.md)
+
 ## 업무지원 샘플 접수
 
 `AddClientIntake` 마이그레이션은 가상 관계, 접수, 처리 이력과 알림 테이블 4개를 추가한다. 기존 `MIGRATE_ON_STARTUP=true`로 적용하며 레지스트리는 첫 접수 또는 데모 시드에서 준비한다. 새 외부 서비스 키나 메일 권한은 필요 없다. `/intake`는 고정 가상 사례만 받으며 실제 메일 본문을 POST할 수 없다. 역할 헤더는 시연용이다.
 
-기존 `reset-demo` 예약은 가상 접수와 이력, 알림을 지우고 관계 레지스트리를 복원한다. 실제 법령 실행과 `agent_runtime` 분석 상태는 이 추가 기능에서 삭제하지 않는다. 메일함 OAuth, 실제 사용자 인증과 고객 자료 처리는 별도 구현이 필요하다. [설계와 잠금 계약](features/client-intake/design.md)
+기존 `reset-demo` 예약은 가상 접수와 이력, 알림을 지우고 관계 레지스트리를 복원한다. 실제 법령 실행과 `agent_runtime` 분석 상태는 이 추가 기능에서 삭제하지 않는다. Google 연결은 위의 개인 체험 경로로 분리하며 실제 고객 자료 처리는 범위에 포함하지 않는다. [설계와 잠금 계약](features/client-intake/design.md)
 
 배포에는 `backend/Dockerfile`, `ai/Dockerfile`, `render.yaml`, `web/netlify.toml`, `.github/workflows/{ci,collect,reset-demo}.yml`을 사용한다. `docker-compose.yml`과 Dockerfile 세 종으로 로컬에서 실행할 수 있다.
 현재 구성은 Render의 API와 AI 서비스, Netlify 웹, Supabase PostgreSQL이다. Vercel에서 운영하던 시기의 설정은 날짜가 붙은 배포 기록에 남겨 두었다.

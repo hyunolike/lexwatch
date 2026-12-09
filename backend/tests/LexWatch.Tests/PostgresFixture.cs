@@ -47,7 +47,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await db.Database.ExecuteSqlRawAsync("""
             TRUNCATE "LawChanges","WorkflowRuns","GroupReviews","StepRuns","Evidence","AgentToolCalls",
                      "MemoDrafts","CriticFindings","Approvals","Notifications","ChatQuotas","CollectLogs","ArticleChunks","AiUsageLogs","Bills","BillEvents","BillCollectLogs",
-                     "IntakeRegistries","IntakeRequests","IntakeEvents","IntakeNotices" RESTART IDENTITY CASCADE;
+                     "IntakeRegistries","IntakeRequests","IntakeEvents","IntakeNotices","MailTrialAttempts" RESTART IDENTITY CASCADE;
             DELETE FROM "PracticeGroups" WHERE "Code" NOT IN ('labor','privacy','finance');
             UPDATE "PracticeGroups" SET "Embedding" = NULL;
             """);

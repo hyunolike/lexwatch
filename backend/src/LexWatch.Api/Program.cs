@@ -12,6 +12,7 @@ using LexWatch.Api.Reviews;
 using LexWatch.Api.Retrieval;
 using LexWatch.Api.Workflow.Steps;
 using LexWatch.Api.Workflow;
+using LexWatch.Api.MailTrial;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +30,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins(webOrigins).WithHeaders("X-Demo-Role", "Content-Type").WithMethods("GET", "POST")));
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMailTrial(builder.Configuration);
 builder.Services.AddSingleton(GovernanceOptions.From(builder.Configuration));
 builder.Services.AddHostedService<WorkflowWorker>();
 
@@ -72,6 +74,8 @@ if (app.Configuration.GetValue<bool>("DEMO_SEED_ON_STARTUP"))
     }
 }
 app.UseCors();
+app.UseMailTrialBoundary();
+app.UseAuthentication();
 // commit: Render가 넣어 주는 RENDER_GIT_COMMIT. 배포 워크플로가 새 코드가 떴는지 이 값으로 확인한다.
 var deployedCommit = app.Configuration["RENDER_GIT_COMMIT"] is { Length: > 0 } c ? c : null;
 app.MapGet("/health", () => Results.Ok(new { status = "ok", commit = deployedCommit }));
@@ -82,6 +86,7 @@ app.MapGovernanceEndpoints();
 app.MapRadarEndpoints();
 app.MapOpsEndpoints();
 LexWatch.Api.Intake.IntakeEndpoints.MapIntakeEndpoints(app);
+app.MapMailTrialEndpoints();
 app.Run();
 
 public partial class Program;

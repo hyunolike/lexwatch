@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: backend/global.json
+      # The OIDC boundary test runs the real TypeScript BFF with framework-issued cookies.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       # Testcontainers가 ubuntu 러너의 Docker를 그대로 쓴다.
       - run: dotnet test backend/LexWatch.sln --nologo --filter "Category!=eval"
 

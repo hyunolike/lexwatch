@@ -1,0 +1,20 @@
+flowchart TB
+  UI["Next.js 업무 화면 · Netlify<br/>법령 검토 / 가상 접수<br/>실제 Gmail 체험"]
+  UI -->|공개 가상 역할| API[".NET 업무 API와 워커<br/>Render<br/>수집 / 승인 / 가상 관계 검사"]
+  UI -->|같은 출처 쿠키 + CSRF| BFF["Next.js 개인 체험 서버 경유<br/>고정 API 주소와 허용 경로<br/>개인 체험 쿠키만 전달"]
+  BFF -->|서버 전용 gateway 키| TRIAL[".NET 실제 메일 체험<br/>표준 Google OIDC<br/>본인 주소에만 발송"]
+  TRIAL <-->|임시 토큰 / 시험 메일만| GOOGLE["Google OIDC + Gmail API<br/>send와 INBOX 수신 확인 분리"]
+  TRIAL --> MEM["서버 메모리 · 최대 20분<br/>보호 토큰 / 실제 주소<br/>개인 접수와 알림<br/>만료 · 로그아웃 · 재시작 정리"]
+  TRIAL --> QUOTA["PostgreSQL MailTrialAttempts<br/>계정 HMAC / 요청 HMAC<br/>발송 시도 시각<br/>하루 10회 / 24시간 중복 방지"]
+  API --> DB["PostgreSQL · Supabase<br/>법령과 근거 / 승인<br/>공개 가상 데모 접수"]
+  API -->|공개 법령 분석만| AI["Python Deep Agents · Render<br/>계획 / 읽기 전용 원문 조회 / 한 단계 위임<br/>공통 인용 검증 / Groq 모델"]
+  AI --> CP["LangGraph 체크포인트<br/>분석 상태와 누적 호출 예산"]
+  RULE["실제 메일 자료는<br/>공개 접수와 AI에 전달 금지<br/>관계 검사 자료는 모두 가상"] -.-> TRIAL
+  classDef web fill:#eef3fb,stroke:#36577e,color:#182332;
+  classDef private fill:#e8f4ec,stroke:#35734b,color:#182332;
+  classDef storage fill:#f2ecfb,stroke:#77558e,color:#182332;
+  classDef note fill:#fff2d9,stroke:#8a5300,color:#182332;
+  class UI,API,AI web;
+  class BFF,TRIAL,GOOGLE,MEM private;
+  class QUOTA,DB,CP storage;
+  class RULE note;
