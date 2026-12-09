@@ -166,7 +166,7 @@ flowchart LR
 
 격리된 실제 Cloudflare 모델 검증에서는 계획 작성, 원문 조사 위임과 인용 검증을 거쳐 초안이 완료됐습니다. 모델과 물리 공급자 호출 각 6회, 도구 3회, 원문 요청 1회로 24.4초가 걸렸습니다. 이는 동작 확인 한 건이며 정확도나 평균 지연의 개선을 뜻하지 않습니다. 고정 계약 평가에서는 같은 40개 사례가 세 모드에서 모두 통과했습니다.
 
-현재 코드는 `deepagents`를 선택할 수 있으며 **운영 활성화 검증을 진행 중입니다.** 기존 `langgraph`는 복귀 경로로 유지합니다. [설계](docs/features/deep-agents/design.md) · [구현과 검증 상태](docs/features/deep-agents/tasks.md) · [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md)
+`deepagents` 구현과 운영 코드 배포를 완료했습니다. **운영 활성화 검증에서 공급자 한도와 최종 출력 오류가 확인돼 현재 운영은 `langgraph`로 유지합니다.** 실제 재시작 후 원문을 다시 조회하지 않는 것은 확인했지만, 최종 초안 완료 조건은 통과하지 못했습니다. [운영 검증과 남은 조건](docs/features/deep-agents/reviews/2026-12-09-production-activation.md). [설계](docs/features/deep-agents/design.md) · [구현과 검증 상태](docs/features/deep-agents/tasks.md) · [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md)
 
 ## 검증 결과와 한계
 
