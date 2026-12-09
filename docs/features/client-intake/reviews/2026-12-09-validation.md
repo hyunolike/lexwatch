@@ -36,4 +36,10 @@ Python 315개를 실제 PostgreSQL로 통과했고 생략은 없다. 처음 병�
 
 최종 웹 빌드에서 같은 쿠키를 공유한 두 탭을 열었다. 첫 탭은 변호사로 두고 둘째 탭에서 파트너로 바꾼 뒤 첫 탭을 새로 조회해도 변호사 목록만 남고 보류 접수가 나타나지 않았다. 파트너는 실제 누리캐피탈, consult-1 기록과 일치 방식을 확인한 뒤 진행을 기록했고, 변호사 응답에는 해당 내부 이력과 scenarioId가 없었다.
 
-운영 배포 완료 여부는 [PR #61](https://github.com/hyunolike/lexwatch/pull/61)의 병합 기록, [main CI](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)와 공개 health 커밋으로 확인한다.
+## 첫 운영 반영 결과
+
+[PR #61](https://github.com/hyunolike/lexwatch/pull/61)을 `46e3bbc`로 병합했고, [main CI 48239582639](https://github.com/hyunolike/lexwatch/actions/runs/48239582639)의 5개 검사와 Netlify 웹, Render API·AI 배포가 모두 성공했다. API health와 Render의 두 서비스 배포 커밋이 일치했다.
+
+운영에서 샘플 9개, 중복 수신의 동일 접수 ID, 현재 상대방의 일반 진행 409 거절, 기존 서류의 `labor-lawyer` 배정, 역할별 조회와 임의 본문 거절을 확인했다. Netlify 화면에서 해당 서류의 상세와 내부 알림, 파트너 접수 목록을 확인했다. 신규 의뢰는 직접 심사할 수 있도록 NeedsReview로 남겼고 최종 결정은 보내지 않았다.
+
+기존 Deep Agents/Groq 선택과 보존 예약은 유지됐으며 임시 분석 작업은 남기지 않았다. 앞서 문서화한 초기 React #418은 계속 관찰됐지만 업무지원 화면과 역할별 조회는 동작했다. 이후 배포 상태는 [main CI](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)를 기준으로 확인한다.

@@ -1,11 +1,13 @@
 # README의 그림과 편집 원본
 
-[최신 README](../../README.md)의 그림은 Deep Agents 운영 전환 상태를 기준으로 한다. 에이전트 내부 구조의 세 단계 변화와 현재 시스템 구조를 보여주며, 기존 배너와 업무·복구 흐름도는 유지했다. 생성 그림은 개요를 보여 주며 정확한 분기와 편집은 Mermaid 원본을 기준으로 한다.
+[최신 README](../../README.md)의 현재 시스템 구조는 업무지원 샘플 접수와 공개 법령 분석의 경계를 함께 보여준다. 에이전트 내부 구조의 변화와 기존 배너, 법령 업무·복구 흐름도도 유지했다. 생성 그림은 개요를 보여 주며 정확한 분기와 편집은 Mermaid 원본을 기준으로 한다.
 
-| 새 3D 그림 | 편집 원본 | 상세 SVG |
+| 그림 | 편집 원본 | 상세 SVG |
 |---|---|---|
 | [배너](../images/hero-deep-agents-2026-12-09.png) | [생성 프롬프트](deep-agents-3d-prompts.json) | — |
-| [현재 시스템 구조](../images/system-production-deep-agents-2026-12-09.png) | [system-production-deep-agents.mmd](system-production-deep-agents.mmd) | [SVG](system-production-deep-agents.svg) |
+| [현재 시스템 구조](../images/system-client-intake-2026-12-09.png) | [system-client-intake.mmd](system-client-intake.mmd) | [SVG](system-client-intake.svg) |
+| [의뢰 접수와 관계 심사](../images/client-intake-workflow-2026-12-09.png) | [client-intake-workflow.mmd](client-intake-workflow.mmd) | [SVG](client-intake-workflow.svg) |
+| [법령 분석 상세 구조](../images/system-production-deep-agents-2026-12-09.png) | [system-production-deep-agents.mmd](system-production-deep-agents.mmd) | [SVG](system-production-deep-agents.svg) |
 | [수집에서 사람 승인까지](../images/workflow-deep-agents-active-2026-12-09.png) | [workflow-deep-agents-active.mmd](workflow-deep-agents-active.mmd) | [SVG](workflow-deep-agents-active.svg) |
 | [분석 실행과 복구](../images/runtime-deep-agents-active-2026-12-09.png) | [runtime-deep-agents-active.mmd](runtime-deep-agents-active.mmd) | [SVG](runtime-deep-agents-active.svg) |
 | [에이전트 내부 구조의 변화](../images/agent-evolution-structure-2026-12-09.png) | [agent-evolution-structure.mmd](agent-evolution-structure.mmd) | [SVG](agent-evolution-structure.svg) |
