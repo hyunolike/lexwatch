@@ -70,11 +70,11 @@
 
 **Interfaces:** `mailTrialFetch` same-origin only, session/CSRF and endpoint DTOs from Task2/3. Actual mail state is distinct from virtual IntakeStatus. OAuth returns `/intake?mode=real` with safe error code only.
 
-- [ ] Step1: 실제 송수신과 가상 관계 라벨, 불명확 전송 재시도 금지, 만료/401 시 개인 상태 삭제와 재연결, CSRF·오류 계약 검사를 먼저 실패시킨다.
-- [ ] Step2: Next.js 로컬 docs를 읽고 두 모드, 권한 안내, 본인 주소와 고정 본문 미리보기·발송 확인 창, 2분 수신 확인 및 수동 확인, 개인 심사·보완·알림·완료·로그아웃을 구현한다. 실제 모드에서 공개 역할 쿠키로 권한을 판단하지 않는다.
-- [ ] Step3: 브라우저로 가상 모드 회귀와 비연결/연결/전송/미수신/개인 심사/만료를 확인한다. 고정 provider 연결 검증은 실제 Google 송수신으로 보고하지 않는다. 390px·다크·키보드와 요청 중복을 확인한다.
-- [ ] Step4: web 전체 test/type/lint/build. Expected: 모두 통과.
-- [ ] Step5: UI를 커밋한다.
+- [x] Step1: 실제 송수신과 가상 관계 라벨, 불명확 전송 재시도 금지, 만료/401 시 개인 상태 삭제와 재연결, CSRF·오류 계약 검사를 먼저 실패시킨다.
+- [x] Step2: Next.js 로컬 docs를 읽고 두 모드, 권한 안내, 본인 주소와 고정 본문 미리보기·발송 확인 창, 2분 수신 확인 및 수동 확인, 개인 심사·보완·알림·완료·로그아웃을 구현한다. 실제 모드에서 공개 역할 쿠키로 권한을 판단하지 않는다.
+- [x] Step3: 브라우저로 가상 모드 회귀와 비연결/연결/전송/미수신/개인 심사/만료를 확인한다. 고정 provider 연결 검증은 실제 Google 송수신으로 보고하지 않는다. 390px·다크·키보드와 요청 중복을 확인한다.
+- [x] Step4: web 전체 test/type/lint/build. Expected: 모두 통과.
+- [x] Step5: UI를 커밋한다.
 
 ## Task 5: 실제 설정·검토·운영 반영
 
