@@ -1,0 +1,17 @@
+flowchart TB
+  A["업무지원 체험"] --> V["가상 메일 체험<br/>로그인 없이 고정 사례 9개"]
+  A --> G["실제 Gmail 체험<br/>Google 테스트 계정 연결<br/>최대 20분 개인 세션"]
+  V --> P["공개 데모 접수함<br/>가상 역할로 심사와 알림"]
+  G --> S["본인 주소에 고정 시험 메일<br/>한도 예약 후 send 1회"]
+  S --> I{"해당 시험 메일이<br/>INBOX에서 확인됐나요?"}
+  I -->|미확인| D["수신 미확인 · 접수 없음<br/>자동 재발송 없음<br/>2분 자동 확인 후 수동 확인"]
+  D -.-> I
+  I -->|마커와 본인 주소까지 확인| R["이 브라우저의 개인 접수함<br/>가상 고객과 사건으로 검사"]
+  R --> H["가상 심사와 담당자 알림<br/>읽음과 처리 완료는 별도"]
+  H --> E["만료 · 연결 종료 · 재시작<br/>개인 기록과 임시 토큰 정리<br/>Gmail 원본은 유지"]
+  classDef base fill:#eef3fb,stroke:#36577e,color:#182332;
+  classDef live fill:#e8f4ec,stroke:#35734b,color:#182332;
+  classDef wait fill:#fff2d9,stroke:#8a5300,color:#182332;
+  class A,V,P,G,S,H,E base;
+  class I,R live;
+  class D wait;

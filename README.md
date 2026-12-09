@@ -8,22 +8,22 @@
 
 법령이 바뀌면 AI가 공개 원문을 조사하고 영향 분석 초안을 준비합니다. 변호사는 초안과 근거를 대조해 수정하거나 승인 또는 반려합니다.
 
-의뢰 접수는 **가상 메일 9개 사례**로 체험할 수 있습니다. 기존 사건의 연락은 담당자에게 전달하고, 신규 의뢰는 의뢰인과 상대방의 수임·상담 관계를 확인해 보완과 심사로 연결합니다. 접수 자료를 법령 분석 AI에 전달하지 않습니다.
+의뢰 접수는 **가상 메일 9개 사례**와 **본인 Gmail로 고정 시험 메일을 보내는 개인 체험**으로 나뉩니다. 기존 사건의 연락은 담당자에게 전달하고, 신규 의뢰는 의뢰인과 상대방의 수임·상담 관계를 확인해 보완과 심사로 연결합니다. 접수 자료를 법령 분석 AI에 전달하지 않습니다.
 
-[**서비스 열기**](https://lexwatch-web.netlify.app) · [**업무지원 체험**](https://lexwatch-web.netlify.app/intake) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-intake-guide-2026-12-09.md)
+[**서비스 열기**](https://lexwatch-web.netlify.app) · [**업무지원 체험**](https://lexwatch-web.netlify.app/intake) · [36초 소개 영상](https://lexwatch-web.netlify.app/intro.mp4) · [개발 및 배포 이력](docs/history/README.md) · [이번 개편 전 README](docs/history/README-before-gmail-experience-2026-12-09.md)
 
 ## 현재 제공하는 기능
 
 | 업무 | 자동으로 처리하는 일 | 사람이 확인하는 일 |
 |---|---|---|
 | 법령 개정 검토 | 공포 법령 수집, 관련 그룹 분류, 공개 원문 조사, 초안과 자동 검사 | 원문 대조, 수정, 승인과 반려. 추가 검토 대상은 파트너 최종 승인 |
-| 의뢰 접수 시연 | 고정 가상 메일의 중복 확인, 당사자와 사건 관계 검사, 배정과 내부 알림 | 신규 의뢰 심사, 정보 보완, 과거 이력의 관련성 검토, 수임 제한 결정 |
+| 의뢰 접수 체험 | 가상 사례의 관계 검사와 알림, Google 연결 후 본인에게 시험 메일 발송 및 INBOX 수신 확인 | 가상 심사와 보완, 과거 이력 검토, 제한 결정과 처리 완료 |
 
 법령 영향 분석은 **Deep Agents**로 운영하며 LangGraph의 완료 지점 저장과 재개를 사용합니다. 의뢰 접수는 **.NET의 관계 규칙과 사람 심사**로 처리합니다. 별도 `langgraph`와 `legacy` 분석 모드는 복귀 경로로 유지합니다.
 
 업무지원은 [PR #61](https://github.com/hyunolike/lexwatch/pull/61)로 구현해 `46e3bbc`에서 처음 운영에 반영했습니다. [해당 배포 CI](https://github.com/hyunolike/lexwatch/actions/runs/48239582639)의 웹·API·AI 배포와 운영 샘플을 확인했습니다. Deep Agents는 기존 Groq 모델 선택을 유지했습니다. [분석 운영 전환 기록](docs/features/deep-agents/reviews/2026-12-09-production-activation-v2.md)
 
-현재 공개 화면은 로그인 없는 데모 역할을 사용합니다. 실제 메일함 연결과 실제 고객 자료 입력, 외부 발송은 제공하지 않습니다.
+공개 데모는 로그인 없이 볼 수 있습니다. 실제 Gmail 체험은 Google 테스트 계정 연결이 필요하며 최대 20분 동안 개인 접수함을 제공합니다. **현재 구현과 로컬 검증을 마쳤으며 Google Web OAuth 설정과 실제 송수신 확인은 진행 중입니다.** 실제 고객 자료 입력과 임의 상대방 발송은 제공하지 않습니다.
 
 [화면 둘러보기](#화면-둘러보기) · [시스템 구조](#시스템-구조) · [업무지원](#의뢰-접수와-관계-확인) · [에이전트의 변화](#에이전트의-변화) · [분석 실행과 복구](#분석-실행과-복구) · [검증 결과와 한계](#검증-결과와-한계) · [로컬 실행](#로컬에서-실행하기)
 
@@ -46,7 +46,28 @@
 
 [업무지원](https://lexwatch-web.netlify.app/intake)에서 **가상 메일 9개 사례**로 접수부터 심사와 담당자 알림까지 살펴볼 수 있습니다. 고객의 메일이라고 바로 배정하면 상대방의 수임 관계를 놓칠 수 있습니다. 반대로 상대방이 보냈다는 이유만으로 차단하면 기존 사건의 업무 연락을 놓칩니다.
 
-### 업무지원 체험 순서
+### 두 가지 체험 방식
+
+![로그인 없는 가상 메일 체험과 Google 연결 뒤 본인 주소로 발송하고 INBOX 수신을 확인하는 개인 체험. 수신 전에는 접수를 만들지 않으며 관계 검사 자료는 모두 가상이다.](docs/images/gmail-experience-modes-2026-12-09.png)
+
+| 구분 | 가상 메일 체험 | 실제 Gmail 체험 |
+|---|---|---|
+| 시작 | 로그인 없이 샘플 선택 | 등록된 테스트 계정으로 Google 연결 |
+| 메일 | 고정 가상 사례 9개 | 같은 사례를 본인 Gmail 주소로 실제 발송 |
+| 수신 확인 | 샘플 선택으로 접수 | 해당 시험 메일의 INBOX 라벨과 고유 식별자, 마커 및 본인 주소를 대조한 뒤 접수 |
+| 접수와 알림 | 데모 이용자가 공유 | 이 브라우저의 임시 연결에서만 표시 |
+| 심사 | 데모 역할을 바꿔 확인 | 개인 화면에서 가상 심사자와 담당자의 처리를 함께 체험 |
+| 보관 | 데모 초기화 시 정리 | 최대 20분, 로그아웃 또는 서버 재시작 시 정리 |
+
+실제 Gmail 체험은 **Google로 연결 → 고정 본문 확인 → 실제 발송 확인 → INBOX 확인 → 가상 심사** 순서입니다. 발송 응답만 받았을 때는 ‘수신 미확인’으로 표시합니다. 타임아웃으로 발송 결과가 불명확해도 자동 재발송하지 않습니다. 2분 동안 15초 간격으로 수신을 확인하고, 이후에는 연결이 유효한 동안 수동으로 확인할 수 있습니다.
+
+Google 동의 화면의 `gmail.readonly`는 메일함 전체를 읽을 수 있는 권한입니다. 앱은 체험에서 만든 메시지 ID나 정확한 Message-ID로 시험 메일만 조회하며 다른 메일과 첨부를 가져오지 않습니다. 받는 주소와 본문을 자유 입력할 수 없고 Google에서 확인한 본인에게만 보냅니다. 계정별 UTC 하루 발송 시도는 10회이며 실패한 시도도 포함합니다.
+
+실제 메일 주소와 임시 Google 토큰, 개인 접수는 서버 메모리에만 보관합니다. DB에는 계정과 요청의 HMAC 식별자 및 시도 시각만 24시간 남깁니다. 연결을 종료해도 Gmail 원본과 Google에 허용한 권한은 남으며, 권한은 Google 계정에서 별도로 해제할 수 있습니다. 공개 보기 역할은 개인 체험의 접근 권한에 영향을 주지 않습니다.
+
+**연결 가능한 대상은 Google OAuth 테스트 사용자로 등록된 계정입니다.** 일반 공개 검증을 마쳤다고 표시하지 않으며 설정이 준비되지 않으면 가상 체험을 안내합니다. [명세와 권한 조사](docs/features/gmail-experience/spec.md) · [검증 상태](docs/features/gmail-experience/reviews/2026-12-09-validation.md) · [흐름도 원본](docs/diagrams/gmail-experience-modes.mmd) · [확대 SVG](docs/diagrams/gmail-experience-modes.svg)
+
+### 가상 메일 체험 순서
 
 1. **파트너로 전환하고 샘플을 접수합니다.** ‘충돌 후보 없는 신규 의뢰’를 선택해 접수 목록에서 메일과 당사자를 확인합니다.
 2. **심사 결과를 기록합니다.** 진행할 경우 처리 사유에서 ‘현재 검사 범위 검토 후 진행’을 선택하고 ‘심사 결과 기록’을 누릅니다. 과거 이력이 있으면 해당 기록의 관련성을 확인하는 별도 사유가 필요합니다.
@@ -79,7 +100,7 @@
 
 변호사는 배정된 접수와 현재 당사자만 확인하며 내부 상담 근거와 심사 중 기록은 보지 않습니다. 알림 읽음과 접수 완료는 별도로 기록합니다. 중복 접수는 결정과 알림을 다시 만들지 않으며, 검사 뒤 관계 정보가 바뀌거나 다른 처리가 먼저 저장되면 오래된 화면의 결정을 거절합니다.
 
-**현재는 공개 데모의 고정 가상 자료만 받습니다.** 실제 메일함 OAuth, 실제 고객정보 입력과 외부 회신은 연결하지 않았습니다. 역할 전환은 시연용이며 실제 사용자 인증을 대신하지 않습니다. 최종 법률 판단이나 수임 계약 체결도 자동화하지 않습니다. [명세와 국내외 조사](docs/features/client-intake/spec.md) · [검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [흐름도 편집 원본](docs/diagrams/client-intake-workflow.mmd)
+**관계 검사는 두 모드 모두 고정 가상 자료를 사용합니다.** Google 계정을 가상 기업의 실제 의뢰인으로 확정하지 않습니다. 역할 전환은 공개 시연용이며 개인 체험은 별도 Google 연결로 접근합니다. 실제 고객정보 입력이나 상대방 회신은 제공하지 않습니다. 최종 법률 판단이나 수임 계약 체결도 자동화하지 않습니다. [명세와 국내외 조사](docs/features/client-intake/spec.md) · [검증 기록](docs/features/client-intake/reviews/2026-12-09-validation.md) · [흐름도 편집 원본](docs/diagrams/client-intake-workflow.mmd)
 
 ## 수집에서 사람 승인까지
 
@@ -99,9 +120,9 @@
 
 ## 시스템 구조
 
-![현재 LexWatch 구조. 업무지원의 샘플 접수와 관계 검사는 .NET에서 처리하고, 공개 법령 조사만 Python의 Deep Agents에 요청한다. 접수 자료를 모델에 전달하지 않는다.](docs/images/system-client-intake-2026-12-09.png)
+![현재 LexWatch 구조. Next.js 서버 경유 경로와 .NET의 Google 인증, Gmail API, 20분 임시 메모리 세션과 HMAC 한도 장부를 공개 데모 및 법령 분석 AI와 분리한다.](docs/images/system-gmail-experience-2026-12-09.png)
 
-업무지원은 고객과 사건의 관계를 서버 규칙으로 검사하는 별도 흐름입니다. 아래 Deep Agents 설명은 공개 법령 분석에 해당합니다. [기존 분석 상세 구조](docs/images/system-production-deep-agents-2026-12-09.png)도 보관했습니다.
+업무지원의 관계 검사는 .NET 규칙으로 처리합니다. 실제 Gmail 체험은 같은 출처의 Next.js 서버 경유 경로, 표준 Google OIDC, 개인 메모리 세션을 사용합니다. 실제 계정과 메일 자료를 공개 접수나 Deep Agents에 전달하지 않습니다. 아래 에이전트 설명은 공개 법령 분석에 해당합니다. [현재 구조도 원본](docs/diagrams/system-gmail-experience.mmd) · [확대 SVG](docs/diagrams/system-gmail-experience.svg) · [직전 가상 접수 구조](docs/images/system-client-intake-2026-12-09.png) · [기존 분석 상세 구조](docs/images/system-production-deep-agents-2026-12-09.png)
 
 **.NET이 업무를 진행하고, Deep Agents가 필요한 원문을 조사해 초안을 준비합니다.** 부모 에이전트가 필요에 따라 계획을 세우거나 `source-researcher`에 원문 조사를 맡깁니다. LangGraph는 이 분석 내부의 완료 지점을 저장하고 재개하는 기반입니다. 별도 `langgraph` 모드는 문제가 생겼을 때 선택할 복귀 경로로 유지합니다.
 
@@ -202,7 +223,20 @@ Deep Agents 모드에는 실제 `deepagents==0.7.46` 하네스를 연결했습�
 
 ## 검증 결과와 한계
 
-### 업무지원 추가 후 확인한 결과
+### Gmail 체험 구현 후 확인한 결과
+
+| 확인 범위 | 결과 |
+|---|---|
+| 자동 검사 | .NET 450개, Python 315개, 웹 Vitest 397개와 CSS 13개 통과 |
+| 인증과 경계 | 가짜 discovery와 서명 키로 정상 OIDC, state·nonce·PKCE, 위조·만료·잘못된 계정·부분 권한 거절 검사 |
+| 발송과 수신 | 동시 한도 10회, 요청 키 중복 방지, 결과 불명확 시 재발송 금지, INBOX·주소·마커 대조와 별도 수신본 확인 검사 |
+| 개인 접수 | 다른 세션 접근 거절, 공개 초기화 분리, 로그아웃 중 발송의 세션 부활 방지, 가상 심사·보완·읽음·완료 검사 |
+| 브라우저 | 로컬 가짜 공급자로 미연결·발송·수신 지연·개인 심사·만료, 390px 다크 모드와 키보드 확인 |
+| 실제 Google 연결 | 전용 프로젝트와 Gmail API 준비. Web OAuth 설정과 최종 동의 및 실제 메일 1건 검증은 진행 중 |
+
+가짜 공급자 검사는 실제 Gmail 도착 증거가 아닙니다. [현재 검증 기록](docs/features/gmail-experience/reviews/2026-12-09-validation.md)에 구현 검사와 실제 계정 연결 결과를 구분합니다.
+
+### 앞서 확인한 가상 접수 결과
 
 | 확인 범위 | 결과 |
 |---|---|
@@ -237,7 +271,7 @@ Deep Agents 모드에는 실제 `deepagents==0.7.46` 하네스를 연결했습�
 
 남은 검증은 변호사 검수 정답을 사용한 실제 모델의 법률 정확도, 다중 인스턴스 부하와 장기 유휴 응답입니다. 무료 서비스의 한도와 공급자 오류로 분석이 보류될 수 있습니다. 공식 웹의 초기 로딩에서 React #418 오류도 관찰됐으며 원인은 확정하지 못했습니다. [발견 당시 기록](docs/history/README.md#확인하지-않은-것과-후속-사항)
 
-SSO, 실제 의뢰인 문서 처리, 외부 발송과 범용 법률 상담은 현재 범위에 포함하지 않습니다. 불완전하게 수집했던 과거 원문을 일괄 덮어쓰지 않으므로 정확한 원문이 필요하면 새 실행에서 수집해야 합니다.
+조직 SSO, 실제 의뢰인 문서 처리, 임의 상대방에게 보내는 메일과 범용 법률 상담은 현재 범위에 포함하지 않습니다. 불완전하게 수집했던 과거 원문을 일괄 덮어쓰지 않으므로 정확한 원문이 필요하면 새 실행에서 수집해야 합니다.
 
 ## 로컬에서 실행하기
 
@@ -268,6 +302,7 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 | 이전 에이전트 설명 | [에이전트 구조 개편 전 README](docs/history/README-before-agent-structure-2026-12-09.md), [운영 비교 개편 전 README](docs/history/README-before-production-comparison-2026-12-09.md), [활성화 반영 전 README](docs/history/README-before-deep-agents-activation-2026-12-09.md), [그림 개편 전 README](docs/history/README-before-deep-agents-visual-refresh-2026-12-09.md) |
 | 변경과 배포의 시간순 기록 | [개발 및 배포 이력](docs/history/README.md), [README Git 이력](https://github.com/hyunolike/lexwatch/commits/main/README.md) |
 | 더 이전 README | [독자 구성 개편 전](docs/history/README-before-audience-refresh-2026-12-09.md), [초기 보관본](docs/history/README-before-refresh-2026-12-08.md) |
+| Gmail 실제 송수신 체험 | [명세](docs/features/gmail-experience/spec.md), [설계](docs/features/gmail-experience/design.md), [권한 조사](docs/features/gmail-experience/research.md), [검증](docs/features/gmail-experience/reviews/2026-12-09-validation.md) |
 | 의뢰 접수와 관계 확인 | [명세](docs/features/client-intake/spec.md), [설계](docs/features/client-intake/design.md), [국내외 조사](docs/features/client-intake/research.md), [검증](docs/features/client-intake/reviews/2026-12-09-validation.md) |
 | Deep Agents 구현 | [명세](docs/features/deep-agents/spec.md), [설계](docs/features/deep-agents/design.md), [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md) |
 | 원문 검증과 LangGraph 복구 | [명세](docs/features/agent-reliability/spec.md), [설계](docs/features/agent-reliability/design.md), [기존 운영 전환](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md) |
