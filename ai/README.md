@@ -1,5 +1,15 @@
 # LexWatch AI service
 
+## Offline retrieval lab
+
+Install the optional tools with `uv sync --group retrieval-lab`. They are not part of the production Docker installation or API startup imports. Kiwi 0.25.1 uses the bundled `cong` model (single worker); ir-measures 0.4.3 computes Recall@5/10, nDCG@10 and MRR@10. No embedding, LLM or law API is called during evaluation.
+
+From the repository root, export with `dotnet run --project backend/tools/LexWatch.RetrievalLab -- --output fixtures/retrieval-lab/corpus.json`. Then, from `ai/`, run `uv run --group retrieval-lab python -m app.retrieval_lab --output ../eval/results/free_retrieval_lab_2026-12-13.json --web-output ../web/src/data/retrieval-lab.json`. The CLI blocks network connections and verifies the pinned source/cache/corpus hashes. Missing vectors fail rather than trigger a paid API fallback. Initial dependency installation can require network access.
+
+Data changes need an explicit review of `fixtures/retrieval-lab/sources.json`. The exporter's `--bootstrap` skips only the approved corpus hash check to produce a new candidate corpus; it never updates the manifest and still checks all source hashes. Review and pin the new corpus before normal evaluation. Do not refresh the hashes automatically to hide a mismatch.
+
+The web page compares 36 author-written queries over recorded laws, not arbitrary live searches or legal accuracy. See [specification](../docs/features/free-retrieval-lab/spec.md).
+
 FastAPI runs in a Docker service on Render. The endpoints are `/embed`, `/classify`, `/analyze`, `/critique`, and `/review-chat`.
 
 ## Analysis runtime

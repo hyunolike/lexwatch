@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LexWatch.Api\LexWatch.Api.csproj" />
+    <ProjectReference Include="../../tools/LexWatch.RetrievalLab/LexWatch.RetrievalLab.csproj" />
   </ItemGroup>
 
 </Project>

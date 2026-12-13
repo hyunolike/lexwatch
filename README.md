@@ -18,6 +18,7 @@
 |---|---|---|
 | 법령 개정 검토 | 공포 법령 수집, 관련 그룹 분류, 공개 원문 조사, 초안과 자동 검사 | 원문 대조, 수정, 승인과 반려. 추가 검토 대상은 파트너 최종 승인 |
 | 의뢰 접수 체험 | 가상 사례의 관계 검사와 알림, Google 연결 후 본인에게 시험 메일 발송 및 INBOX 수신 확인 | 가상 심사와 보완, 과거 이력 검토, 제한 결정과 처리 완료 |
+| 검색 비교 | 같은 질문에 대한 기존 토큰과 Kiwi, BM25와 저장 벡터 검색 결과 표시 | 정답 근거의 순위와 본문, 토큰 차이를 비교 |
 
 법령 영향 분석은 **Deep Agents**로 운영하며 LangGraph의 완료 지점 저장과 재개를 사용합니다. 의뢰 접수는 **.NET의 관계 규칙과 사람 심사**로 처리합니다. 별도 `langgraph`와 `legacy` 분석 모드는 복귀 경로로 유지합니다.
 
@@ -41,6 +42,24 @@
 | ![그룹별 초안과 검토 상태를 보여 주는 실제 승인 대기함 기록](docs/screenshots/01-approval-queue.png) | ![초안과 원문을 나란히 보여 주는 실제 검토 화면 기록](docs/screenshots/02-draft-detail.png) |
 
 스크린샷은 기존 실제 화면 기록입니다. 관리자는 실행 이력에서 단계별 실패와 재시도, 소요 시간과 모델 공급자를 확인할 수 있습니다. **법안 레이더**에서는 관심 법률의 발의 개정안 진행 단계를 살펴볼 수 있으며, 공포 전 법안의 AI 영향 분석은 수행하지 않습니다. [전체 화면과 사용 가이드](docs/history/README-before-refresh-2026-12-08.md#3분-사용-가이드)
+
+## 무료 검색 비교
+
+[검색 비교 화면](https://lexwatch-web.netlify.app/search-lab)에서 법령과 질문 유형을 고르고 검색 방식을 바꿔 보세요. 상위 10개 근거의 정답 표시를 확인하고 조문을 누르면 실제 검색 청크 본문이 열립니다. 검색창은 준비된 질문 목록을 찾는 용도입니다.
+
+공개 녹화 법령 3개와 작성자 질문 36개를 **Kiwi와 ir-measures**로 미리 계산했습니다. 저장된 BGE-M3 벡터를 재사용하므로 비교 화면에서 임베딩이나 LLM API를 호출하지 않습니다. 로컬 재계산에도 새 API 호출은 없으며, 도구 설치와 서버 운영에는 저장 공간과 실행 자원이 필요합니다.
+
+| 검색 방식 | 정답 근거 회수율 Recall@10 | 순위 품질 nDCG@10 | 첫 정답 순위 MRR@10 |
+|---|---:|---:|---:|
+| BM25 / 기존 어절·바이그램 | 86.1% | 0.750 | 0.738 |
+| BM25 / Kiwi 형태소 | 77.8% | 0.666 | 0.656 |
+| Dense / 저장 벡터 | 98.6% | 0.911 | 0.907 |
+| Hybrid / 기존 토큰 | 95.8% | 0.901 | 0.918 |
+| Hybrid / Kiwi | 95.8% | 0.828 | 0.813 |
+
+이번 질문셋에서는 Kiwi가 기존 검색보다 좋아지지 않았습니다. 운영 검색 기본값은 유지하고, 결과가 달라지는 질문과 근거를 확인하는 실험 기능으로 제공합니다. 같은 법령 안에서 검색하며 세 기본 경로는 운영 SQL과 36개 질문의 순위를 대조했습니다. 이 수치는 현행 법률의 정확도나 AI 답변 정확도를 뜻하지 않습니다. 예전 평가의 MRR과 이번 MRR@10은 집계 범위가 달라 그대로 비교하지 않습니다.
+
+[명세와 범위](docs/features/free-retrieval-lab/spec.md) · [재계산 방법](ai/README.md) · [검증 기록](docs/features/free-retrieval-lab/reviews/2026-12-13-validation.md) · [전체 기술 조사와 개선안](docs/research/ai-pipeline-2026-12-12.md). 전체 개선안의 후보 기술 가운데 이번에 구현한 범위는 검색 비교와 Kiwi, ir-measures입니다.
 
 ## 의뢰 접수와 관계 확인
 
@@ -285,6 +304,7 @@ docker compose up --build
 |---|---|
 | `http://localhost:3000` | 법령 검토 화면 |
 | `http://localhost:3000/intake` | 샘플 의뢰 접수와 심사 |
+| `http://localhost:3000/search-lab` | API 호출 없는 검색 결과 비교 |
 | `http://localhost:5080` | .NET API |
 | `http://localhost:8000/health` | AI 상태 |
 
@@ -306,7 +326,7 @@ README에는 현재 구조와 확인된 상태를 유지합니다. 예전 설명
 | 의뢰 접수와 관계 확인 | [명세](docs/features/client-intake/spec.md), [설계](docs/features/client-intake/design.md), [국내외 조사](docs/features/client-intake/research.md), [검증](docs/features/client-intake/reviews/2026-12-09-validation.md) |
 | Deep Agents 구현 | [명세](docs/features/deep-agents/spec.md), [설계](docs/features/deep-agents/design.md), [검토 수정](docs/features/deep-agents/reviews/2026-12-09-code-review.md) |
 | 원문 검증과 LangGraph 복구 | [명세](docs/features/agent-reliability/spec.md), [설계](docs/features/agent-reliability/design.md), [기존 운영 전환](docs/features/agent-reliability/reviews/2026-12-08-production-activation.md) |
-| 국내외 참고 자료 | [에이전트 고도화 조사](docs/features/agent-reliability/research.md), [Deep Agents SDK 확인](docs/features/deep-agents/research.md) |
+| 국내외 참고 자료 | [전처리부터 색인·검색·평가까지의 기술 조사](docs/research/ai-pipeline-2026-12-12.md), [에이전트 고도화 조사](docs/features/agent-reliability/research.md), [Deep Agents SDK 확인](docs/features/deep-agents/research.md) |
 | 검색과 데이터 보호 | [하이브리드 검색](docs/features/hybrid-rag/spec.md), [AI 거버넌스](docs/features/ai-governance/spec.md) |
 | 운영 절차 | [배포와 예약 작업, 복귀 런북](docs/deploy.md) |
 | 그림과 편집 자료 | [새 그림과 Mermaid 원본](docs/diagrams/README.md), [새 에이전트 구조도 제작 기록](docs/diagrams/agent-evolution-structure.md), [시스템 구조도 제작 기록](docs/diagrams/production-deep-agents-illustrations.md) |

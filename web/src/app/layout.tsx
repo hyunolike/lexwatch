@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <CommandPalette />
           </Suspense>
           <ShortcutHelp />
-          <AiWarmup />
+          <Suspense><AiWarmup /></Suspense>
         </ToastProvider>
       </body>
     </html>

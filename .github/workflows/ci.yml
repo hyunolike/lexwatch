@@ -44,8 +44,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-      - run: uv run pytest -q
+      - run: uv sync --frozen --group retrieval-lab
+      - run: uv run --group retrieval-lab pytest -q
 
   openapi-drift:
     # ai/openapi.json과 C# 클라이언트(AiClient.g.cs)가 FastAPI 앱과 어긋나면 실패한다.
