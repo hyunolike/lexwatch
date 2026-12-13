@@ -16,3 +16,10 @@ eval-retrieval:
 .PHONY: eval-retrieval-embed
 eval-retrieval-embed:
 	cd ai && uv run python ../scripts/embed_cache.py
+
+# 공개 녹화 자료와 저장 벡터만 사용한다. 신규 API 호출 없이 실행.
+.PHONY: retrieval-lab-export retrieval-lab
+retrieval-lab-export:
+	dotnet run --project backend/tools/LexWatch.RetrievalLab -- --output fixtures/retrieval-lab/corpus.json
+retrieval-lab:
+	cd ai && uv run --group retrieval-lab python -m app.retrieval_lab --output ../eval/results/free_retrieval_lab_2026-12-13.json --web-output ../web/src/data/retrieval-lab.json
