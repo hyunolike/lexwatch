@@ -27,7 +27,7 @@
 - 작성자 정답을 ranking 입력에 사용하거나 archived MRR과 새 MRR@10을 섞는가 — Task2 채점 분리 검사.
 - 모바일·키보드에서 선택 질의와 본문이 다른 값으로 남는가 — Task3의 상태·필터·브라우저 검사.
 
-### Task1: 기존 .NET 입력 export
+### Task 1: 기존 .NET 입력 export
 
 **Files:** `backend/tools/LexWatch.RetrievalLab/LexWatch.RetrievalLab.csproj`, `Program.cs`, `CorpusExporter.cs`; `backend/tests/LexWatch.Tests/RetrievalLabExportTests.cs`, 필요 시 test csproj project reference; `fixtures/retrieval-lab/corpus.json`, `fixtures/retrieval-lab/sources.json`.
 
@@ -40,7 +40,7 @@
 - [ ] export 실행과 내용/해시·동일입력 결정성 확인. 대상 .NET 검사 후 전체 non-eval 검사.
 - [ ] 검증 파일과 근거를 저장하고 task commit.
 
-### Task2: Kiwi와 표준 지표로 오프라인 평가
+### Task 2: Kiwi와 표준 지표로 오프라인 평가
 
 **Files:** `ai/pyproject.toml`, `ai/uv.lock`; `ai/app/retrieval_lab/{__init__,tokenization,scoring,evaluate,__main__}.py`; `ai/tests/test_retrieval_lab.py`; `eval/results/free_retrieval_lab_2026-12-13.json`; `web/src/data/retrieval-lab.json`; `Makefile`의 별도 실행 target; `ai/README.md`의 선택 설치·실행 안내.
 
@@ -53,7 +53,7 @@
 - [ ] 기존 SQL/archived baseline 대조, Python 전체 검사. 새 결과를 더 좋은 결과로 바꾸려 파라미터를 조정하지 않음.
 - [ ] 실행 로그와 결과를 저장하고 task commit.
 
-### Task3: 검색 비교 화면
+### Task 3: 검색 비교 화면
 
 **Files:** `web/src/app/search-lab/page.tsx`, `SearchLab.tsx`; `web/src/lib/retrievalLab.ts`, `retrievalLab.test.ts`; `web/src/components/ds/AppHeader.tsx`; 필요 시 현 내비게이션 관련 검사; `README.md`, `docs/features/free-retrieval-lab/tasks.md`, `reviews/2026-12-13-validation.md`.
 
