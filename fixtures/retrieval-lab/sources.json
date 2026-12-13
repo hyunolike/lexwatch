@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "files": {
+    "fixtures/lawapi/recorded/current/law_001872.json": "9cfc25c23095214b6e66a8cf8d425e459ee6d57fd77ec9a9490c44330cdf05e7",
+    "fixtures/lawapi/recorded/current/law_010199.json": "b8c55c98fcda9fd14ced442a166cdb115c930c9ab474877504fd96bfd816c72b",
+    "fixtures/lawapi/recorded/current/law_011357.json": "6737276fb3313f415cc68b325ad7b94b2a42d7cbcdd6da0f76f131f04c3eca47",
+    "fixtures/retrieval/queries.jsonl": "dbe01c30ca5f1e0e598a2b695648c123b5e6260fd28bcc4decc8b58e8350a9de",
+    "fixtures/retrieval/embeddings.json": "64af76c0898a123141a005db7054403df4c174401ebf7782c55e6d6e90fd1247"
+  },
+  "corpusSha256": "017b4807ef7d779a00cc5f3153ff1baa334a04ef837aa1c19dd331cd45182fdb"
+}
