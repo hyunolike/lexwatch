@@ -2,6 +2,8 @@ import json
 import importlib.util
 import math
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,65 @@ from app.retrieval_lab.evaluate import measure, load_inputs, evaluate
 ROOT = Path(__file__).resolve().parents[2]
 requires_lab = pytest.mark.skipif(importlib.util.find_spec("kiwipiepy") is None or importlib.util.find_spec("ir_measures") is None,
     reason="install the optional retrieval-lab group; CI installs and tests it")
+
+
+def test_git_autocrlf_checkout_keeps_pinned_input_hashes(tmp_path):
+    """Use a real checkout conversion rather than merely inspect attributes."""
+    manifest = json.loads((ROOT / "fixtures/retrieval-lab/sources.json").read_text())
+    files = [*manifest["files"], "fixtures/retrieval-lab/corpus.json", "fixtures/retrieval-lab/sources.json"]
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    for name in files + ([".gitattributes"] if (ROOT / ".gitattributes").exists() else []):
+        dest = tree / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, dest)
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tree, check=True, capture_output=True)
+    git("init", "-q")
+    git("-c", "core.autocrlf=false", "add", ".")
+    checkout = tmp_path / "checkout"
+    git("-c", "core.autocrlf=true", "checkout-index", "--all", f"--prefix={checkout}/")
+    load_inputs(checkout)
+
+
+@requires_lab
+def test_cli_invalid_second_destination_preserves_both_previous_results(tmp_path):
+    report = tmp_path / "report.json"
+    report.write_bytes(b"previous report")
+    directory = tmp_path / "web.json"
+    directory.mkdir()
+    marker = directory / "keep.txt"
+    marker.write_bytes(b"previous web")
+    result = subprocess.run([sys.executable, "-m", "app.retrieval_lab", "--root", str(ROOT),
+        "--output", str(report), "--web-output", str(directory)], capture_output=True)
+    assert result.returncode != 0
+    assert report.read_bytes() == b"previous report"
+    assert marker.read_bytes() == b"previous web"
+
+
+def test_output_replacement_failure_restores_both_previous_results(tmp_path, monkeypatch):
+    from app.retrieval_lab import __main__ as cli
+    from app.retrieval_lab import evaluate as calculator
+    report, web = tmp_path / "report.json", tmp_path / "web.json"
+    report.write_bytes(b"previous report")
+    web.write_bytes(b"previous web")
+    monkeypatch.setattr(sys, "argv", ["lab", "--output", str(report), "--web-output", str(web)])
+    # Isolate publishing from the already covered expensive search calculation.
+    monkeypatch.setattr(calculator, "load_inputs", lambda *args: ({}, {}))
+    monkeypatch.setattr(calculator, "evaluate", lambda *args: {"cases": [], "summary": {}, "provenance": {"libraries": {}}})
+    replace = cli.os.replace
+    failed = False
+    def fail_second_once(source, destination):
+        nonlocal failed
+        if Path(destination) == web and not failed:
+            failed = True
+            raise PermissionError("simulated second destination I/O failure")
+        return replace(source, destination)
+    monkeypatch.setattr(cli.os, "replace", fail_second_once)
+    with pytest.raises(PermissionError):
+        cli.main()
+    assert report.read_bytes() == b"previous report"
+    assert web.read_bytes() == b"previous web"
 
 
 def chunks():

@@ -1,0 +1,8 @@
+# These public inputs are authenticated by byte-level SHA-256 manifests.
+# Preserve the approved LF bytes even when a checkout uses core.autocrlf=true.
+/fixtures/lawapi/recorded/current/law_001872.json text eol=lf
+/fixtures/lawapi/recorded/current/law_010199.json text eol=lf
+/fixtures/lawapi/recorded/current/law_011357.json text eol=lf
+/fixtures/retrieval/queries.jsonl text eol=lf
+/fixtures/retrieval/embeddings.json text eol=lf
+/fixtures/retrieval-lab/*.json text eol=lf

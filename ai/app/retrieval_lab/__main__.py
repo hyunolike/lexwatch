@@ -11,6 +11,61 @@ def no_network(*args, **kwargs):
     raise RuntimeError("Network is disabled in the retrieval lab")
 
 
+def publish(payload: bytes, paths: tuple[Path, Path]):
+    """Stage both files, then roll back ordinary replacement failures as a pair.
+
+    Per-file replacement is atomic; a process kill between replacements is not a
+    filesystem transaction. Retain recovery backups if rollback itself fails.
+    """
+    paths = tuple(path.resolve() for path in paths)
+    if paths[0] == paths[1]:
+        raise ValueError("report and web output must be distinct files")
+    for path in paths:
+        if path.exists() and not path.is_file():
+            raise IsADirectoryError(str(path))
+    temporary: list[Path] = []
+    staged = []
+    published = []
+    keep_backups = False
+
+    def stage(path, contents):
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            temp = Path(f.name)
+            temporary.append(temp)
+            f.write(contents)
+        return temp
+
+    try:
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            backup = stage(path, path.read_bytes()) if path.exists() else None
+            staged.append((path, stage(path, payload), backup))
+        try:
+            for path, temp, backup in staged:
+                os.replace(temp, path)
+                published.append((path, backup))
+        except OSError as error:
+            failures = []
+            for path, backup in reversed(published):
+                try:
+                    if backup is None:
+                        path.unlink()
+                    else:
+                        os.replace(backup, path)
+                except OSError as recovery:
+                    recovery.add_note(f"Recovery backup for {path}: {backup}")
+                    failures.append(recovery)
+            if failures:
+                keep_backups = True
+                raise ExceptionGroup("output replacement and recovery failed", [error, *failures])
+            raise
+    finally:
+        backups = {backup for _, _, backup in staged} if keep_backups else set()
+        for temp in temporary:
+            if temp not in backups:
+                temp.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[3])
@@ -26,19 +81,7 @@ def main():
     corpus, cache = load_inputs(args.root, args.corpus, args.cache)
     result = evaluate(corpus, cache)
     payload = (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
-    # Finish every validation before replacing any existing result.
-    staged = []
-    try:
-        for path in (args.output, args.web_output):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-                f.write(payload)
-                staged.append((Path(f.name), path))
-        for temp, path in staged:
-            os.replace(temp, path)
-    finally:
-        for temp, _ in staged:
-            temp.unlink(missing_ok=True)
+    publish(payload, (args.output, args.web_output))
     print(json.dumps({"queries": len(result["cases"]), "libraries": result["provenance"]["libraries"], "summary": result["summary"]}, ensure_ascii=False))
 
 

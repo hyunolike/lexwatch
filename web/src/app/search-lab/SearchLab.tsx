@@ -56,6 +56,7 @@ export function SearchLab({data}: {data: LabData}) {
         <label className="space-y-1.5 text-label text-ink-muted">질문 목록에서 찾기<input type="search" className={field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="예: 근로, 개인정보" /></label>
       </div>
       <label className="mt-4 flex items-center gap-2 text-label text-ink-muted"><input type="checkbox" checked={failedOnly} onChange={e=>setFailed(e.target.checked)} className="size-4 accent-brand"/>선택한 검색 방식에서 정답 근거가 일부 누락된 질문만</label>
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="근거를 볼 검색 방식">{data.methods.map(m=><button type="button" key={m.id} aria-pressed={method===m.id} onClick={()=>{setMethod(m.id);setChunk("");}} className={`rounded-md border px-3 py-2 text-label ${method===m.id?"border-brand bg-brand text-on-brand":"border-line-strong bg-surface text-ink-muted hover:bg-surface-sunken"}`}>{m.name}</button>)}</div>
       <p className="mt-3 text-caption text-ink-muted" role="status">{cases.length}개 질문{current ? ` · ${current.lawName}` : " · 조건에 맞는 질문이 없습니다."}</p>
       {current && <label className="mt-4 block space-y-2 text-label text-ink-muted">평가 질문<select className={field} value={current.id} onChange={e=>{setCase(e.target.value);setChunk("");}}>{cases.map(c=><option key={c.id} value={c.id}>{c.id} · {c.query.replaceAll("\n"," ")}</option>)}</select></label>}
     </section>
@@ -64,7 +65,6 @@ export function SearchLab({data}: {data: LabData}) {
       <section className={panel} aria-labelledby="ranking-title">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 id="ranking-title" className="text-title-sm text-ink">어떤 근거를 찾았나요?</h2><p className="mt-2 whitespace-pre-line text-ui text-ink-muted">{current.query}</p></div><span className="rounded-full bg-surface-sunken px-3 py-1 text-caption text-ink-muted">{TYPE_NAMES[current.type]}</span></div>
         <p className="mb-4 text-label text-ink-muted">작성자 정답: {current.answers.map(articleName).join(", ")}</p>
-        <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="근거를 볼 검색 방식">{data.methods.map(m=><button type="button" key={m.id} aria-pressed={method===m.id} onClick={()=>{setMethod(m.id);setChunk("");}} className={`rounded-md border px-3 py-2 text-label ${method===m.id?"border-brand bg-brand text-on-brand":"border-line-strong bg-surface text-ink-muted hover:bg-surface-sunken"}`}>{m.name}</button>)}</div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div>
             <p className="mb-3 text-label text-ink-muted">상위 10개 · 정답 근거 회수율 {percent(current.methods[method].metrics.recall10)}</p>
