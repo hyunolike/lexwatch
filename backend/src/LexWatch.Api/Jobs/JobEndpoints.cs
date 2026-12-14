@@ -3,6 +3,7 @@ using System.Text;
 using LexWatch.Api.Ai;
 using LexWatch.Api.Demo;
 using LexWatch.Api.Radar;
+using LexWatch.Api.ResponseTasks;
 using LexWatch.Api.Workflow.Steps;
 
 namespace LexWatch.Api.Jobs;
@@ -11,6 +12,17 @@ public static class JobEndpoints
 {
     public static void MapJobEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapPost("/jobs/response-task-reminders", async (HttpContext http, IConfiguration cfg, ResponseTaskReminders reminders, CancellationToken ct) =>
+        {
+            if (!TokenOk(cfg["JOB_TOKEN"], http.Request.Headers["X-Job-Token"].ToString())) return Results.Unauthorized();
+            try
+            {
+                var result = await reminders.Run(ct);
+                return result.Completed ? Results.Ok(result) : Results.Json(new { code = "REMINDERS_INCOMPLETE", result.Checked, result.Created, result.Invalidated, completed = false }, statusCode: 503);
+            }
+            catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.LockNotAvailable)
+            { return Results.Json(new { code = "TASK_BUSY", message = "다른 작업이 진행 중입니다." }, statusCode: 503); }
+        });
         app.MapPost("/jobs/collect", async (HttpContext http, IConfiguration cfg, CollectService svc,
             TimeProvider time, CancellationToken ct) =>
         {

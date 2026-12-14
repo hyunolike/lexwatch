@@ -33,6 +33,7 @@ public class DemoSeeder(LexWatchDb db, TimeProvider time)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(ct);
+        await db.ResponseTasks.ExecuteDeleteAsync(ct);
         await Intake.IntakeStorage.EnsureAsync(db, true, ct);
         await DeleteReplaysAsync(ct);
         await db.ChatQuotas.ExecuteDeleteAsync(ct);

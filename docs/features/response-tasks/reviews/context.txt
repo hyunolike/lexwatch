@@ -1,0 +1,12 @@
+/Users/hyuno/orca/lexwatch/docs/features/response-tasks/spec.md
+/Users/hyuno/orca/lexwatch/docs/features/response-tasks/tasks.md
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Data/Entities/Entities.cs
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Reviews/ReviewEndpoints.cs
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Workflow/Steps/NotifyStep.cs
+/Users/hyuno/orca/lexwatch/docs/features/client-intake/design.md
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Program.cs
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Data/LexWatchDb.cs
+/Users/hyuno/orca/lexwatch/backend/src/LexWatch.Api/Jobs/JobEndpoints.cs
+/Users/hyuno/orca/lexwatch/backend/tests/LexWatch.Tests/PostgresFixture.cs
+/Users/hyuno/orca/lexwatch/web/src/components/intake/IntakeWorkspace.tsx
+/Users/hyuno/orca/lexwatch/web/src/components/CommandPalette.tsx

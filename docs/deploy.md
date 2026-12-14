@@ -1,5 +1,25 @@
 # 배포 런북 (Supabase + Render + Netlify + GitHub Actions)
 
+## 대응 업무 관리
+
+2026-12-14 로컬 구현과 격리 DB 검증을 마쳤다. 실제 운영 반영은
+[main CI 배포 이력](https://github.com/hyunolike/lexwatch/actions/workflows/ci.yml?query=branch%3Amain)에서 해당 커밋의 성공 여부로 확인한다. 마이그레이션은 `20261214064441_AddResponseTasks`이며
+ResponseTasks, ResponseTaskEvents, ResponseTaskNotices와 관련 인덱스·FK를 추가한다.
+기존 시작 시 마이그레이션 적용 방식을 사용한다.
+
+운영 반영을 별도로 승인받으면 API의 마이그레이션 적용을 먼저 확인한 뒤 웹을
+반영한다. 기존 JOB_TOKEN과 API_BASE_URL을 사용하는
+`.github/workflows/response-task-reminders.yml`은 KST 07:23·09:23에 API를 깨우고
+`/jobs/response-task-reminders`를 호출한다. 새 비밀값이나 AI 키는 필요하지 않다.
+부분 완료는 HTTP 503 `REMINDERS_INCOMPLETE`이며 다음 실행에서 처음부터 확인해도
+알림 주기별 유일 제약으로 중복되지 않는다. 작업 지연 시 today는 기한 판정일이며
+전체 검사 완료 시각을 의미하지 않는다.
+
+업무와 이력·알림은 데모 초기화에서 삭제된다. 실제 수집 검토와 승인 상태, Gmail
+개인 체험은 바꾸지 않는다. 코드 복귀 시 새 테이블은 그대로 두고 사용하지 않으며
+다운 마이그레이션으로 데이터를 자동 삭제하지 않는다.
+[검증과 남은 작업](features/response-tasks/reviews/validation.md)
+
 ## Gmail 개인 체험
 
 기존 공개 `/api/intake`와 분리된 `/api/mail-trial/*`를 사용한다. 브라우저는 같은 출처의 Next.js 경유 경로만 호출하며, 경유 서버가 고정 Render API 주소에 서버 전용 키를 붙인다. 실제 주소와 보호된 Google 접근 토큰, 개인 접수와 알림은 API 프로세스 메모리에만 있고 최대 20분 뒤 정리된다. API가 재시작하면 연결이 끝난다. 여러 API 인스턴스의 세션 공유는 지원하지 않는다.
