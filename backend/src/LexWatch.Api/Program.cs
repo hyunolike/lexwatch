@@ -13,6 +13,7 @@ using LexWatch.Api.Retrieval;
 using LexWatch.Api.Workflow.Steps;
 using LexWatch.Api.Workflow;
 using LexWatch.Api.MailTrial;
+using LexWatch.Api.ResponseTasks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +40,8 @@ builder.Services.AddAssemblyApi();
 builder.Services.AddScoped<BillRadarService>();
 builder.Services.AddAiGateway();
 builder.Services.AddScoped<DemoSeeder>();
+builder.Services.AddScoped<ResponseTaskService>();
+builder.Services.AddScoped<ResponseTaskReminders>();
 builder.Services.AddScoped<LexWatch.Api.Intake.IntakeService>();
 builder.Services.AddScoped<IStepHandler, FetchArticlesStep>();
 builder.Services.AddScoped<IStepHandler, ClassifyStep>();
@@ -87,6 +90,7 @@ app.MapRadarEndpoints();
 app.MapOpsEndpoints();
 LexWatch.Api.Intake.IntakeEndpoints.MapIntakeEndpoints(app);
 app.MapMailTrialEndpoints();
+app.MapResponseTaskEndpoints();
 app.Run();
 
 public partial class Program;

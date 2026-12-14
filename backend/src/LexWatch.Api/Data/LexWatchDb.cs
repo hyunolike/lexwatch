@@ -2,6 +2,7 @@ using LexWatch.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using LexWatch.Api.Intake;
 using LexWatch.Api.MailTrial;
+using LexWatch.Api.ResponseTasks;
 
 namespace LexWatch.Api.Data;
 
@@ -30,11 +31,15 @@ public class LexWatchDb(DbContextOptions<LexWatchDb> options) : DbContext(option
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<BillEvent> BillEvents => Set<BillEvent>();
     public DbSet<BillCollectLog> BillCollectLogs => Set<BillCollectLog>();
+    public DbSet<ResponseTask> ResponseTasks => Set<ResponseTask>();
+    public DbSet<ResponseTaskEvent> ResponseTaskEvents => Set<ResponseTaskEvent>();
+    public DbSet<ResponseTaskNotice> ResponseTaskNotices => Set<ResponseTaskNotice>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.HasPostgresExtension("vector");
         b.ConfigureIntake();
+        b.ConfigureResponseTasks();
         b.Entity<MailTrialAttempt>(e =>
         {
             e.ToTable("MailTrialAttempts");

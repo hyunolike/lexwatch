@@ -127,6 +127,10 @@ function Detail({ review, reload }: { review: ReviewDetail; reload: () => void }
           ))}
         </div>
         {review.isReplay && <Callout tone="info">{REPLAY_NOTE}</Callout>}
+        {["Approved", "Notified"].includes(review.status) && <div className="flex flex-wrap gap-4 text-label">
+          <Link href={`/response-tasks?reviewId=${review.id}`} className="underline underline-offset-4">이 검토의 대응 업무</Link>
+          {role !== "admin" && <Link href={`/response-tasks?reviewId=${review.id}&create=1`} className="underline underline-offset-4">대응 업무 만들기</Link>}
+        </div>}
       </header>
 
       {attention.hasDraft && (

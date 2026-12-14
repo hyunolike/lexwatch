@@ -1,0 +1,32 @@
+name: response-task-reminders
+
+on:
+  schedule:
+    - cron: "23 22 * * *" # KST 07:23
+    - cron: "23 0 * * *"  # KST 09:23
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: response-task-reminders
+  cancel-in-progress: false
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_BASE_URL: ${{ secrets.API_BASE_URL }}
+      JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+    steps:
+      - name: API 깨우기
+        run: |
+          curl --silent --show-error --fail --max-time 60 \
+            --retry 6 --retry-delay 15 --retry-all-errors "$API_BASE_URL/health"
+      - name: 기한 알림 정리
+        run: |
+          curl --silent --show-error --fail-with-body --max-time 45 \
+            --retry 2 --retry-delay 10 --retry-all-errors -X POST \
+            -H "X-Job-Token: $JOB_TOKEN" "$API_BASE_URL/jobs/response-task-reminders"
